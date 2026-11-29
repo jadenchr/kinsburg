@@ -24,6 +24,7 @@ import { chromium } from 'playwright-core';
 import { ambientArgs, loopVideo, parseArgs, probe, run, sleep } from './lib.mjs';
 import { BUILD_BY_KIND } from '../../shared/builds.mjs';
 import { BAR, writeMusic } from './music.mjs';
+import { CITY_HOUSES } from '../../shared/city-layout.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = parseArgs();
@@ -1236,8 +1237,8 @@ async function reelTour({ tmp, page, R }) {
     keys: [{ t: 0, target: hookF.target, zoom: hookF.zoom * 1.1, y: hookF.y }, { t: d * 0.7, target: all.target, zoom: all.zoom, y: all.y }, { t: d, target: all.target, zoom: all.zoom * 1.03, y: all.y }],
     rings: byNum.map((r, i) => ({ id: r.id, from: 0.35 + (i / n) * (d * 0.75) })),
   }), grew
-    ? { head: `Last tour: ${before} people.<br>Today: <b>${n}</b>.`, sub: `${grew} new neighbours since then` }
-    : { head: `It started with 3 people.<br>Now <b>${n}</b> live here.`, sub: 'and it’s growing every day' },
+    ? { head: `Last tour: ${before} people.<br>Today: <b>${n}</b>.`, sub: `${grew} new neighbours · ${(CITY_HOUSES - n).toLocaleString('en-US')} houses still empty` }
+    : { head: `It started with 3 people.<br>Now <b>${n}</b> live here.`, sub: `${(CITY_HOUSES - n).toLocaleString('en-US')} of ${CITY_HOUSES.toLocaleString('en-US')} houses still empty` },
   grew
     ? { text: `Last tour, ${before} people lived here. Today, ${n}.`, say: `Last tour, ${sayNumber(before)} people lived here. Today, ${sayNumber(n)}.` }
     : { text: `It started with 3 people. Now ${n} people live in this city.`, say: `It started with three people. Now, ${sayNumber(n)} people live in this city.` });
@@ -1401,7 +1402,7 @@ async function reelTour({ tmp, page, R }) {
       const steps = 34, dur = (sc.to - sc.from) * 0.75, seq = [];
       for (let k = 0; k <= steps; k++) {
         const u = k / steps, val = Math.round(3 + (n - 3) * (1 - (1 - u) ** 2));
-        seq.push({ file: await png(join(tmp, `TR-count-${k}.png`), `<div class="tr-count"><div><span>Residents so far</span><b>${val}</b></div></div>`), d: k === steps ? sc.to - sc.from - dur : dur / steps });
+        seq.push({ file: await png(join(tmp, `TR-count-${k}.png`), `<div class="tr-count"><div><span>Homes taken</span><b>${val}</b><span style="margin-top:6px">of ${CITY_HOUSES.toLocaleString('en-US')}</span></div></div>`), d: k === steps ? sc.to - sc.from - dur : dur / steps });
       }
       overlays.push({ seq, from: sc.from + 0.35, to: sc.to - 0.05, fade: 0.15 });
     }
@@ -1428,7 +1429,7 @@ async function reelTour({ tmp, page, R }) {
   await finish(tmp, 'TR', {
     folder: `tour/city-tour-${TT}`,
     xf, shots, overlays, voice: v, duration: D, music: music.file, musicVolume: 1, rewriteCaption: true,
-    caption: `${hook.caption}\n\nKinsburg City Tour #${T}. ${grew ? `${grew} people moved in since the last tour. ` : 'Kinsburg started with 3 people. '}Now ${n} live here, every one of them a real person on Instagram with their name on their own home. Today's tour: ${streetList}.\n\n🏠 Houses: free, house #${next} is open\n🏝️ Villas: free for the first 100, ${left.villa} left (comment VILLA)\n🏙️ Skyscrapers: free for the first 100, ${left.skyscraper} left (comment SKYSCRAPER)\n${builds.length ? `🏗️ Built because you asked: ${builds.filter((b) => !b.city).map((b) => `${b.emoji} ${b.label} (@${b.by})`).join(', ')}\n` : ''}\nComing soon: your own Kinsburg resident card. The first ${FOUNDING.toLocaleString('en-US')} residents become Founding Residents.\n\n👉 Follow and comment MOVE IN to get your house.\n💬 Comment what we should build next. The top comment gets built.\n\nKinsburg is a community city project. Houses are virtual and free.\n\n#kinsburg #citybuilder #virtualcity #isometric #cozygames #buildwithme`,
+    caption: `${hook.caption}\n\nKinsburg City Tour #${T}. ${grew ? `${grew} people moved in since the last tour. ` : 'Kinsburg started with 3 people. '}Now ${n} live here, every one of them a real person on Instagram with their name on their own home. ${(CITY_HOUSES - n).toLocaleString('en-US')} of the city's ${CITY_HOUSES.toLocaleString('en-US')} houses are still empty. Today's tour: ${streetList}.\n\n🏠 Houses: free, house #${next} is open\n🏝️ Villas: free for the first 100, ${left.villa} left (comment VILLA)\n🏙️ Skyscrapers: free for the first 100, ${left.skyscraper} left (comment SKYSCRAPER)\n${builds.length ? `🏗️ Built because you asked: ${builds.filter((b) => !b.city).map((b) => `${b.emoji} ${b.label} (@${b.by})`).join(', ')}\n` : ''}\nComing soon: your own Kinsburg resident card. The first ${FOUNDING.toLocaleString('en-US')} residents become Founding Residents.\n\n👉 Follow and comment MOVE IN to get your house.\n💬 Comment what we should build next. The top comment gets built.\n\nKinsburg is a community city project. Houses are virtual and free.\n\n#kinsburg #citybuilder #virtualcity #isometric #cozygames #buildwithme`,
     coverBg: await thumbStill(page, tmp, 'TR', { target: hookF.target, zoom: hookF.zoom, y: 0.74, hour: 20.6, labels: R.filter((r) => onScreen(r.id, { ...hookF, y: 0.74 }, 1, 1180)).slice(0, 12).map((r) => tag(r, -1, 2)) }),
     coverHtml: `<div class="tr-shade" style="height:1100px"></div><div style="position:absolute;left:60px;right:60px;top:${THUMB.top}px;text-align:center;color:${C.white};font-weight:900;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 34px rgba(11,20,48,.6)">
   <div style="font-size:108px;line-height:1">${esc(hook.cover[0])}</div>

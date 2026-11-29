@@ -17,7 +17,14 @@ export interface HouseOptions {
   level?: number;
   /** a limited-edition home replaces the ordinary house */
   home?: HomeKind;
+  /** nobody lives here yet: muted colours, every light off, no decorations */
+  vacant?: boolean;
 }
+
+/** The look of an unclaimed house on plot `plotId` (fixed, so it never changes until someone moves in). */
+export const vacantStyle = (plotId: number) => ((plotId * 2654435761) >>> 0) % 12;
+const VACANT_WALL = '#8c929c';
+const VACANT_ROOF = '#5d646f';
 
 /**
  * Draw a house whose footprint is a 2:1 diamond centred on (cx, cy), `size` px wide.
@@ -93,15 +100,17 @@ export function drawHouseEx(
     drawHome(ctx, opts.home, cx, cy, size, opts, detail, seed);
     return;
   }
-  const { sky } = opts;
+  // an empty house is grey and dark: no lights at any hour, so lived-in homes stand out
+  const vacant = !!opts.vacant;
+  const sky = vacant ? { ...opts.sky, glow: 0 } : opts.sky;
   const pal = sky.palette;
   const style = Math.abs(Math.floor(opts.style)) % 12;
   const p: Proj = { cx, cy, s: size };
   const shape = houseShape(style);
   const orient = Math.floor(style / 3) % 2;
   const gold = opts.perks.includes('goldRoof');
-  const wall = wallMat(sky, WALLS[Math.floor(style / ROOFS.length) % WALLS.length]);
-  const roof = material(sky, gold ? COLORS.gold : ROOFS[style % ROOFS.length]);
+  const wall = wallMat(sky, vacant ? mix(WALLS[Math.floor(style / ROOFS.length) % WALLS.length], VACANT_WALL, 0.75) : WALLS[Math.floor(style / ROOFS.length) % WALLS.length]);
+  const roof = material(sky, gold ? COLORS.gold : vacant ? mix(ROOFS[style % ROOFS.length], VACANT_ROOF, 0.8) : ROOFS[style % ROOFS.length]);
   const extra = floors(opts.level);
   const H = WALL_H[shape] + extra * FLOOR_H;
   const R = ROOF_H[shape];
@@ -159,8 +168,8 @@ export function drawHouseEx(
     let i = 0;
     for (const w of leftWins) drawWin(ctx, p, sky, w, true, on ? hash(seed, i++) : (i++, 1), hash(seed, i + 40), detail, glow);
     for (const w of rightWins) drawWin(ctx, p, sky, w, false, on ? hash(seed, i++) : (i++, 1), hash(seed, i + 40), detail, glow);
-  } else if (on && hash(seed, 0) < 0.75) {
-    // far away: one warm dot of light per lived-in house
+  } else if (on) {
+    // far away: one warm dot of light per lived-in house (the empty ones around them stay dark)
     fillPoly(ctx, p, [E, -0.12, 0.08, E, 0.12, 0.08, E, 0.12, 0.24, E, -0.12, 0.24], glassColor(sky, true, 1));
   }
 
@@ -202,16 +211,16 @@ export function drawHouseEx(
     const Ef = E + 0.03;
     box(ctx, p, -Ef, Ef, -Ef, Ef, H, H + 0.05, roof.top, roof.l, roof.r);
     if (detail >= 1) fillPoly(ctx, p, [-E + 0.03, -E + 0.03, H + 0.05, E - 0.03, -E + 0.03, H + 0.05, E - 0.03, E - 0.03, H + 0.05, -E + 0.03, E - 0.03, H + 0.05], mix(roof.top, roof.dark, 0.3));
-    if (xmasOn()) snowTop(ctx, p, sky, -Ef, Ef, -Ef, Ef, H + 0.05, 0.035);
+    if (xmasOn() && !vacant) snowTop(ctx, p, sky, -Ef, Ef, -Ef, Ef, H + 0.05, 0.035);
     const brick = material(sky, mix(ROOFS[(style + 2) % ROOFS.length], pal.edge, 0.25));
     const c0 = orient === 0 ? 0.06 : -0.22;
     const c1 = orient === 0 ? -0.22 : 0.06;
     box(ctx, p, c0, c0 + 0.12, c1, c1 + 0.12, H + 0.05, H + 0.25, brick.top, brick.l, brick.r);
-    if (xmasOn()) snowTop(ctx, p, sky, c0, c0 + 0.12, c1, c1 + 0.12, H + 0.25, 0.008);
+    if (xmasOn() && !vacant) snowTop(ctx, p, sky, c0, c0 + 0.12, c1, c1 + 0.12, H + 0.25, 0.008);
   }
 
-  // ── Christmas: snow on the roof, fairy lights along the eaves ──
-  if (xmasOn()) {
+  // ── Christmas: snow on the roof, fairy lights along the eaves (not on empty houses) ──
+  if (xmasOn() && !vacant) {
     const sn = snowMat(sky);
     if (shape === 0) {
       if (orient === 0) snowFace(ctx, p, sn.l, [-Eg, E2, He], [Eg, E2, He], [-Eg, 0, Hr], [Eg, 0, Hr]);

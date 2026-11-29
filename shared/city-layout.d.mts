@@ -3,6 +3,7 @@
 import type { CityData, Landmark, Plot, Resident, Street } from '../src/types';
 
 export declare const CHUNK: number;
+export declare const CITY_HOUSES: number;
 
 /** Result of buildCity(). Plots carry no residents until assignResidents(). */
 export interface BuiltCity {

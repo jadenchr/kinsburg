@@ -12,6 +12,7 @@ import type { TownInfo } from '../data/town';
 import type { BuildingRef } from '../city/api';
 import { BUILD_BY_KIND } from '../../shared/builds.mjs';
 import { PET_NAMES } from '../../shared/residents-format.mjs';
+import { CITY_HOUSES } from '../../shared/city-layout.mjs';
 import { SERVICE_STAFF } from '../../shared/city-layout.mjs';
 import { INCIDENTS } from '../../shared/sim.mjs';
 
@@ -39,7 +40,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 const coarsePointer = () => matchMedia('(pointer: coarse)').matches;
-const residentsLabel = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'resident' : 'residents'}`;
+// "163 / 100,000 homes": the city is laid out for 100,000 and fills up one move-in at a time
+const residentsLabel = (n: number) => `${n.toLocaleString()} / ${Math.max(CITY_HOUSES, n).toLocaleString()} homes`;
 
 export const createUI: CreateUI = (root) => {
   let sky: SkyState = skyAt(new Date());

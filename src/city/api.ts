@@ -47,6 +47,8 @@ export interface CityView {
   onSecret(cb: (s: SecretRef) => void): void;
   /** Called when a held lot is tapped. */
   onHold(cb: (h: Hold) => void): void;
+  /** Called when an empty house is tapped: the resident number who'll move in there, and its address. */
+  onOpenHouse(cb: (h: { number: number; address: string }) => void): void;
   /** Smoothly pan + zoom to a build. */
   focusBuild(id: number): void;
   /** Load (or reload) the whole city. Centres the camera on the town hall. */

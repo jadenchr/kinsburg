@@ -122,6 +122,8 @@ async function start() {
     city.focusBuild(b.id);
   });
   city.onHold((h) => ui.toast(`Saved for a bestie 💛 ${h.days} ${h.days === 1 ? 'day' : 'days'} left`));
+  // the next person to move in gets the next house in line, not necessarily the one tapped
+  city.onOpenHouse((h) => ui.toast(`${h.address || 'This house'} is still empty. Comment MOVE IN on @${data.account} for a house of your own 🏡`));
   // town hall: mayor, votes, sponsors (billboards) and perk links. Loads after the map is up.
   const applyTown = (town: Awaited<ReturnType<typeof loadTown>>) => {
     city.setBillboards(town.sponsors.map((s) => ({ name: s.name, message: s.message })));

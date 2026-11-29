@@ -81,6 +81,7 @@ export const createCityView: CreateCityView = (canvas) => {
   let buildCb: (b: BuildInfo) => void = () => {};
   let secretCb: (s: SecretRef) => void = () => {};
   let holdCb: (h: Hold) => void = () => {};
+  let openCb: (h: { number: number; address: string }) => void = () => {};
   let highlight = -1;
   let highlightT0 = 0;
   let pendingFocus: string | null = null;
@@ -648,6 +649,10 @@ export const createCityView: CreateCityView = (canvas) => {
       if (o?.kind === 'build' && o.build) return buildCb(o.build);
       if (o?.kind === 'secret' && o.secret) return secretCb({ index: o.secret.index, name: o.secret.name });
       if (o?.kind === 'lot' && o.hold) return holdCb(o.hold);
+      if (o?.kind === 'lot' && o.openNo && o.plot && model) {
+        const street = model.data.streets.find((s) => s.id === o.plot!.streetId)?.name;
+        return openCb({ number: o.openNo, address: street ? `${o.plot.houseNumber} ${street}` : '' });
+      }
       const b = o && !o.resident ? buildingOf(o) : null;
       if (b) buildingCb(b);
       else selectCb(o?.resident ?? null);
@@ -771,6 +776,9 @@ export const createCityView: CreateCityView = (canvas) => {
     },
     onHold(cb) {
       holdCb = cb;
+    },
+    onOpenHouse(cb) {
+      openCb = cb;
     },
     focusBuild(id) {
       const oi = model?.byBuild.get(id);

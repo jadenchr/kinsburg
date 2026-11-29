@@ -1,7 +1,7 @@
 // Pre-processes CityData into flat arrays the renderer can walk quickly:
 // tile codes, colour jitter, road neighbours, lamps, and depth-ordered draw entries.
 import { TILE, type CityData, type Landmark, type Plot, type Resident } from '../types';
-import { houseTop } from './house';
+import { houseTop, vacantStyle } from './house';
 import { homeTop } from './homes';
 import { HW, HH, hash } from './iso';
 import { assignBuildSites, computeSites, type SecretSpot } from './sites';
@@ -55,6 +55,8 @@ export interface Obj {
   secret?: SecretSpot;
   /** an empty lot kept for a bestie (kind 'lot'): the resident number it is held under */
   hold?: Hold;
+  /** an empty house nobody has lived in yet (kind 'lot'): the resident number who will move in */
+  openNo?: number;
   /** lamp: which side of the road the post stands on */
   lampU?: number;
   lampV?: number;
@@ -165,6 +167,13 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
     add({ kind: 'landmark', x: lm.x, y: lm.y, w: lm.w, h: lm.h, seed: hash(lm.x, lm.y, 3) * 1e6, height: LANDMARK_HEIGHT[lm.kind], reach: lm.kind === 'windmill' ? 60 : 8, landmark: lm }, true);
   }
   const holdByNumber = new Map<number, Hold>(extras.holds.map((h) => [h.number, h]));
+  // house plots in move-in order: resident #k gets the k-th one, so an empty plot knows its future number
+  const houseRank = new Map<number, number>();
+  {
+    const ids = data.plots.filter((pl) => pl.kind === 'house').map((pl) => pl.id).sort((a, b) => a - b);
+    ids.forEach((id, k) => houseRank.set(id, k + 1));
+  }
+  const moved = data.residents.length;
   const byHold = new Map<number, number>();
   for (const pl of data.plots) {
     let res = pl.residentId ? residents.get(pl.residentId) : undefined;
@@ -178,7 +187,9 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
     if (pl.kind === 'house') {
       if (res) add({ kind: 'house', x: pl.x, y: pl.y, w: 1, h: 1, seed, height: (res.home ? homeTop(res.home, res.perks) * 64 + 14 : houseTop(res.houseStyle, res.perks, res.level) * 64 + 6), reach: 0, plot: pl, resident: res }, true);
       else {
-        const li = add({ kind: 'lot', x: pl.x, y: pl.y, w: 1, h: 1, seed, height: hold ? 30 : 10, reach: hold ? 6 : 0, plot: pl, hold }, true);
+        // an empty house plot stands as a grey, unlit house (objects.ts); a held one is a lot with a sign
+        const no = houseRank.get(pl.id) ?? 0;
+        const li = add({ kind: 'lot', x: pl.x, y: pl.y, w: 1, h: 1, seed, height: hold ? 30 : houseTop(vacantStyle(pl.id), []) * 64 + 6, reach: hold ? 6 : 0, plot: pl, hold, openNo: !hold && no > moved ? no : undefined }, true);
         if (hold) byHold.set(hold.number, li);
       }
     } else {
@@ -212,6 +223,19 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
     if (spot) add({ kind: 'xmastree', x: spot.x, y: spot.y, w: 1, h: 1, seed: (spot.x * 73856093) ^ (spot.y * 19349663), height: TREE_HEIGHT, reach: TREE_REACH }, true);
   }
 
+  // street lamps only where people live: the chunk (20 tiles) of a home, or next to one. The empty
+  // streets of the 100,000-house city stay dark, so the lived-in part glows.
+  const CW = Math.ceil(W / 20), CH = Math.ceil(H / 20);
+  const lived = new Uint8Array(CW * CH);
+  for (const o of objs) if (o.kind === 'house') lived[Math.floor(o.y / 20) * CW + Math.floor(o.x / 20)] = 1;
+  const nearLife = (x: number, y: number) => {
+    const cx = Math.floor(x / 20), cy = Math.floor(y / 20);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const X = cx + dx, Y = cy + dy;
+      if (X >= 0 && Y >= 0 && X < CW && Y < CH && lived[Y * CW + X]) return true;
+    }
+    return false;
+  };
   // trees, bushes and lamps on free tiles
   const lampList: number[] = [];
   for (let y = 0; y < H; y++)
@@ -225,7 +249,7 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
         const m = road[i];
         const straightU = (m & 3) !== 0 && (m & 12) === 0;
         const straightV = (m & 12) !== 0 && (m & 3) === 0;
-        if ((straightU || straightV) && hash(x, y, 9) < 0.26) {
+        if ((straightU || straightV) && hash(x, y, 9) < 0.26 && nearLife(x, y)) {
           const side = hash(x, y, 10) < 0.5 ? -0.44 : 0.44;
           lampList.push(i);
           add({ kind: 'lamp', x, y, w: 1, h: 1, seed: 0, height: 44, reach: 4, lampU: straightU ? 0 : side, lampV: straightU ? side : 0 }, false);
