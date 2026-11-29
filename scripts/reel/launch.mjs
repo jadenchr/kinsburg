@@ -29,6 +29,7 @@ import { CITY_HOUSES } from '../../shared/city-layout.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = parseArgs();
 const W = 1080, H = 1920, FPS = 30, XF = 0.5; // dissolve length (s)
+const resolveOut = (p) => (p.startsWith('/') ? p : join(ROOT, p));
 const OUT = join(ROOT, 'reels'); // the reels library (reels/README.md): reels/<series>/<folder>/kinsburg-<folder>.*
 // where each reel goes in the library
 const FOLDER = {
@@ -358,6 +359,8 @@ async function finish(tmp, id, { shots, overlays, voice, duration, caption, cove
   if (loop && !exactLoop) await loopVideo(mp4, { ffmpeg: FFMPEG, ffprobe: process.env.FFPROBE ?? 'ffprobe' });
   const info = await probe(mp4, process.env.FFPROBE ?? 'ffprobe').catch((e) => ({ ok: false, error: e.message }));
   log(`${relative(ROOT, mp4)}  ${info.ok ? '✓ Instagram specs' : '✗ check specs ' + JSON.stringify(info)}  ${duration.toFixed(1)} s`);
+  if (!info.ok) process.exitCode = 1;
+  return { mp4, cover: join(dir, `${name}-cover.jpg`), info };
 }
 
 // ── thumbnails ───────────────────────────────────────────────────────────────
@@ -986,11 +989,45 @@ async function reelT3({ tmp, page, R }) {
   return { trouble, call };
 }
 
-// ── Daily episodes: "Kinsburg · Episode N" (city cash, the comment wall, what got built) ──
-// Made entirely from the day's summary the 12:00 UTC build run records (town.json cityCash.today):
-// residents and followers yesterday -> today, the money that came in, the comment wall with real
-// handles, what the city bought (flying to each real build), what's left and what's next.
-const EP_START_DAY = 14; // the city day of episode 1 (then every other day: 16, 18…)
+// ── Daily episodes: "Kinsburg · Day N", one a day, Jadie narrating (autopilot: daily-episode.yml) ──
+// Made entirely from the live city after the 12:00 UTC build run (town.json): how many of the
+// 100,000 houses are lit, one thing that happened (a new mayor, a fire saved or lost), the money that
+// came in, the comment wall with real handles, what the city bought, and two asks: comment MOVE IN,
+// and comment what to build. Named by city day, the same day the site shows, so a missed day leaves
+// no gap in the numbering. (Day 14 was "Episode 1".)
+
+/** The one story of the day, from the town's own records: a new mayor, a fire or repair saved by
+ *  neighbours, or a fire nobody came to. Only things that happened since the last build run. */
+function pickEvent(town, T, R) {
+  const now = Date.parse(T.at ?? '') || Date.now();
+  const fresh = (i) => i.closedAt && Date.parse(i.closedAt) >= now - 30 * 3600e3 && Date.parse(i.closedAt) <= now + 3600e3;
+  const who = (h) => R.find((r) => r.handle.toLowerCase() === String(h ?? '').toLowerCase());
+  const mayor = town?.politics?.mayor;
+  if (mayor && mayor.sinceDay >= T.day - 1 && who(mayor.handle)) {
+    return { target: who(mayor.handle).id, title: '🏛️ New mayor', sub: `@${mayor.handle}`, text: 'And Kinsburg has a new *mayor*.', caption: `🏛️ Kinsburg has a new mayor: @${mayor.handle}.` };
+  }
+  const recent = (town?.sim?.recent ?? []).filter(fresh).filter((i) => who(i.target));
+  const saved = recent.filter((i) => i.status === 'resolved' && i.responders?.length);
+  const lost = recent.find((i) => i.status === 'failed' && i.kind === 'fire');
+  const ev = saved.find((i) => i.kind === 'fire') ?? lost ?? saved[0];
+  if (!ev) return null;
+  const what = ev.label.toLowerCase(), thing = /damage/.test(what) ? what : `${aOrAn(what)} ${what}`;
+  const icon = ev.kind === 'fire' ? '🔥' : ev.kind === 'repair' ? '🔨' : '🚨';
+  if (ev.status === 'resolved') {
+    const n = ev.responders.length;
+    return {
+      target: who(ev.target).id, title: `${icon} ${ev.label}`, sub: `saved by @${ev.responders[0]}${n > 1 ? ` +${n - 1}` : ''}`,
+      text: `Last night, ${thing} at a neighbour's house. ${n === 1 ? 'A neighbour' : `${cap1(sayNumber(n))} neighbours`} came to *help*.`,
+      caption: `${icon} Last night: ${thing} at @${ev.target}'s house. Saved by @${ev.responders.join(', @')}.`,
+    };
+  }
+  return {
+    target: who(ev.target).id, title: `${icon} ${ev.label}`, sub: 'nobody came to help',
+    text: `Last night, ${thing} at a neighbour's house. And *nobody* came to help.`,
+    caption: `${icon} Last night: ${thing} at @${ev.target}'s house, and nobody came to help.`,
+  };
+}
+const cap1 = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 // kinds newer than this copy of shared/builds.mjs still read well
 const EXTRA_KINDS = { university: { label: 'University', emoji: '🎓' } };
 const kindLabel = (k) => BUILD_BY_KIND[k]?.label ?? EXTRA_KINDS[k]?.label ?? k.charAt(0).toUpperCase() + k.slice(1);
@@ -1000,11 +1037,8 @@ async function reelE({ tmp, page, R }) {
   const town = await page.evaluate(() => fetch('/api/city/town.json').then((r) => r.json()));
   const cc = town?.cityCash, T = cc?.today;
   if (!T || !Array.isArray(T.wall)) throw new Error('no daily build run with episode data yet (it runs at 12:00 UTC)');
-  // episodes alternate with the city tour: episodes on even days from EP_START_DAY, tours in between
-  const off = T.day - EP_START_DAY;
-  if (off % 2 && !args.force) throw new Error(`city day ${T.day} is a tour day (episodes are every other day): npm run reel:launch -- --only TR --url https://kinsburg.com`);
-  const N = Math.max(1, Math.floor(off / 2) + 1), NN = String(N).padStart(2, '0');
-  const first = N === 1 || !T.prev;
+  const N = T.day, NN = String(N).padStart(2, '0');
+  const first = !T.prev;
   const prevRes = T.prev?.residents ?? 3, nowRes = T.residents;
   const inc = T.income ?? {};
   const moveIns = inc.move_in?.n ?? 0, moveCash = inc.move_in?.amount ?? 0;
@@ -1018,14 +1052,18 @@ async function reelE({ tmp, page, R }) {
   const wait = T.waiting ? { ...T.waiting, label: T.waiting.type === 'home' ? (T.waiting.kind === 'villa' ? 'Villa' : 'Skyscraper') : kindLabel(T.waiting.kind) } : null;
   const wall = T.wall.slice(0, 6);
   const winner = buys.find((b) => !b.home && !b.city) ?? null;
+  const grew = Math.max(0, nowRes - prevRes);
+  const event = pickEvent(town, T, R);
+  const quiet = !buys.length && !wait;
 
   // ── narration ──
   const lines = [];
   const L = (key, text, say, gap = 0.3) => lines.push({ key, text, say, gap });
-  L('title', `Kinsburg, episode ${N}.`, `Kinsburg, episode ${sayNumber(N)}.`, 0.25);
-  // not "live here": the voice reads that as "live music"; "live in this city" comes out right
-  if (first) L('people', `This city started with *3* people. Today, *${nowRes}* people live in this city.`, `This city started with three people. Today, ${sayNumber(nowRes)} people live in this city.`);
-  else L('people', `Yesterday, *${prevRes}* people lived here. Today, *${nowRes}*.`, `Yesterday, ${sayNumber(prevRes)} people lived here. Today, ${sayNumber(nowRes)}.`);
+  L('title', `Kinsburg, day ${N}.`, `Kinsburg, day ${sayNumber(N)}.`, 0.25);
+  // the hook: how many homes, on the way to 100,000 (the card shows "163 / 100,000")
+  if (grew) L('people', `${grew} ${grew === 1 ? 'person' : 'people'} moved in yesterday. That's *${nowRes}* homes.`, `${cap1(sayNumber(grew))} ${grew === 1 ? 'person' : 'people'} moved in yesterday. That's ${sayNumber(nowRes)} homes.`);
+  else L('people', `Kinsburg has *${nowRes}* homes now.`, `Kinsburg has ${sayNumber(nowRes)} homes now.`);
+  if (event) L('event', event.text, event.text.replace(/\*/g, ''), 0.3);
   if (seed) L('money', `Every neighbour is worth *$1,500* to the city. That's *${usd(seed)}*.`, `Every neighbour is worth fifteen hundred dollars to the city. That's ${sayMoney(seed)}.`);
   else L('money', `New neighbours and followers brought in *${usd(T.before - startCash)}*. So we have *${usd(T.before)}*.`, `New neighbours and followers brought in ${sayMoney(T.before - startCash)}. So we have ${sayMoney(T.before)}.`);
   // only claim "a lot" when there really was a crowd of requests
@@ -1038,9 +1076,11 @@ async function reelE({ tmp, page, R }) {
     else L(`buy${i}`, `And ${what}, for *${usd(b.price)}*.`, `And ${what}, for ${sayMoney(b.price)}.`);
   });
   if (!buys.length && wait) L('cant', `${aOrAn(wait.label)[0].toUpperCase() + aOrAn(wait.label).slice(1)} ${wait.label.toLowerCase()} costs *${usd(wait.price)}*. We can't afford it yet.`, `${aOrAn(wait.label)} ${wait.label.toLowerCase()} costs ${sayMoney(wait.price)}. We can't afford it yet.`);
-  L('left', `That leaves *${usd(T.after)}*.`, `That leaves ${sayMoney(T.after)}.`, 0.25);
+  if (!quiet) L('left', `That leaves *${usd(T.after)}*.`, `That leaves ${sayMoney(T.after)}.`, 0.25);
   if (wait && buys.length) L('next', `Next, we're saving up for ${aOrAn(wait.label)} *${wait.label.toLowerCase()}*.`, `Next, we're saving up for ${aOrAn(wait.label)} ${wait.label.toLowerCase()}.`);
-  L('cta', 'Comment what we build next. The top comment gets built.', 'Comment what we build next. The top comment gets built.', 1.1);
+  if (quiet) L('empty', 'Nobody asked for anything yesterday. So what should we build?', 'Nobody asked for anything yesterday. So what should we build?', 0.3);
+  // the two asks, and nothing else
+  L('cta', 'Comment MOVE IN, and the next house is yours. And comment what we build next.', 'Comment, move in, and the next house is yours. And comment what we build next.', 1.1);
   const v = await narrate(tmp, `E${NN}`, lines.map(({ text, say, gap }) => ({ text, say, gap })), JADIE_VOICE);
   const ls = v.lines, D = v.duration, xf = 0.3;
   const at = (key) => ls[lines.findIndex((l) => l.key === key)];
@@ -1052,9 +1092,18 @@ async function reelE({ tmp, page, R }) {
   const newest = byNumber.slice(Math.max(1, prevRes)).slice(-40);
   const home = { at: JADIE, dx: -36, dy: -18 };
   const square = 'landmark:townhall';
-  B(['title'], (d, loc) => ({
-    keys: [{ t: 0, target: square, zoom: 1.0, y: 0.62 }, { t: d, target: square, zoom: 1.25, y: 0.62 }],
-    rings: newest.map((r, i) => ({ id: r.id, from: loc(at('people').start) + 0.3 + (i / Math.max(1, newest.length)) * 1.4 })),
+  // the town square, then a pull out over every home while the number lands
+  B(['title'], (d, loc) => {
+    const out0 = Math.min(d - 1, loc(at('people').start) + 0.4);
+    return {
+      keys: [{ t: 0, target: square, zoom: 1.3, y: 0.6 }, { t: out0, target: square, zoom: 1.15, y: 0.6 }, { t: d, target: square, zoom: 0.6, y: 0.58 }],
+      rings: [...newest.map((r, i) => ({ id: r.id, from: loc(at('people').start) + 0.2 + (i / Math.max(1, newest.length)) * 1.0 }))],
+    };
+  });
+  if (event) B(['event'], (d) => ({
+    keys: [{ t: 0, target: event.target, zoom: 3.4, y: 0.64 }, { t: d, target: event.target, zoom: 3.8, y: 0.64 }],
+    rings: [{ id: event.target, from: 0.3 }],
+    labels: [{ id: event.target, text: event.title, sub: event.sub, from: 0.3, to: d + 1 }],
   }));
   B(['money', 'gift'], (d) => ({
     keys: [{ t: 0, target: 'actor:jadie', zoom: 8.6, y: 0.58 }, { t: d, target: 'actor:jadie', zoom: 9.0, y: 0.58 }],
@@ -1065,7 +1114,7 @@ async function reelE({ tmp, page, R }) {
     keys: [{ t: 0, target: b.target, zoom: b.home ? 5.0 : 3.6, y: 0.66 }, { t: d, target: b.target, zoom: b.home ? 5.6 : 4.2, y: 0.66 }],
     rings: [{ id: b.target, from: 0.6 }],
   })));
-  if (!buys.length) B(['cant'], (d) => ({ keys: [{ t: 0, target: square, zoom: 1.6, y: 0.6 }, { t: d, target: square, zoom: 1.9, y: 0.6 }] }));
+  if (!buys.length) B(['cant', 'empty'], (d) => ({ keys: [{ t: 0, target: square, zoom: 1.6, y: 0.6 }, { t: d, target: square, zoom: 1.9, y: 0.6 }] }));
   const lastTarget = buys.length ? buys[buys.length - 1].target : square;
   B(['left'], (d) => ({ keys: [{ t: 0, target: lastTarget, zoom: buys.length ? 4.2 : 1.9, y: 0.62 }, { t: Math.min(d, 2.4), target: square, zoom: 1.1, y: 0.6 }, { t: d, target: square, zoom: 1.05, y: 0.6 }] }));
   B(['cta'], (d) => ({
@@ -1087,7 +1136,7 @@ async function reelE({ tmp, page, R }) {
 
   // ── overlays ──
   const overlays = await common(tmp, `E${NN}`, v, '', { words: 1, hud: false });
-  const hud = async (cash, people, k) => png(join(tmp, `E${NN}-hud${k}.png`), `<div class="ep-hud"><div class="ep-chip"><span>City cash</span><b>${usd(cash)}</b></div><div class="ep-chip"><span>Residents</span><b>${people.toLocaleString('en-US')}</b></div></div>`);
+  const hud = async (cash, people, k) => png(join(tmp, `E${NN}-hud${k}.png`), `<div class="ep-hud"><div class="ep-chip"><span>City cash</span><b>${usd(cash)}</b></div><div class="ep-chip"><span>Homes</span><b>${people.toLocaleString('en-US')}<small style="font-size:26px;opacity:.75"> / 100,000</small></b></div></div>`);
   // the counters tick: yesterday's cash, then today's total, then down with each purchase
   const ticks = [{ t: 0, cash: startCash }, { t: at('money').start + 0.6, cash: T.before - gift }];
   if (gift) ticks.push({ t: at('gift').start + 1.2, cash: T.before });
@@ -1095,8 +1144,8 @@ async function reelE({ tmp, page, R }) {
   buys.forEach((b, i) => { running -= b.price; ticks.push({ t: at(`buy${i}`).start + 1.0, cash: running }); });
   for (const [k, tk] of ticks.entries()) overlays.push({ png: await hud(tk.cash, nowRes, k), from: tk.t, to: ticks[k + 1]?.t ?? D, noFade: true });
   const mid = (html, k) => png(join(tmp, `E${NN}-mid-${k}.png`), `<div class="ep-mid">${html}</div>`);
-  overlays.push({ png: await mid(`<div class="ep-banner">Kinsburg</div><div class="ep-pill">Episode ${N}</div>`, 'title'), from: 0, to: at('people').start, fade: 0.2 });
-  overlays.push({ png: await mid(`<div class="ep-card"><h3>Residents</h3><div class="ep-vs"><s>${prevRes}</s><i>→</i><span>${nowRes}</span></div><div class="ep-vs-l"><span>${first ? 'Day 1' : 'Yesterday'}</span><span>Today</span></div></div>`, 'people'), from: at('people').start, to: cuts[1], fade: 0.2 });
+  overlays.push({ png: await mid(`<div class="ep-banner">Kinsburg</div><div class="ep-pill">Day ${N}</div>`, 'title'), from: 0, to: at('people').start, fade: 0.2 });
+  overlays.push({ png: await mid(`<div class="ep-card"><h3>Homes</h3><div class="ep-vs">${grew ? `<s>${prevRes}</s><i>→</i>` : ''}<span>${nowRes}</span></div><div class="ep-vs-l"><span>${nowRes} / 100,000</span></div></div>`, 'people'), from: at('people').start, to: cuts[1], fade: 0.2 });
   const rows = [];
   if (!seed) rows.push(`<div class="ep-row"><span>Yesterday</span><b>${usd(startCash)}</b></div>`);
   if (seed) rows.push(`<div class="ep-row plus"><span>Starting budget <small>${(seed / 1500).toLocaleString('en-US')} × $1,500</small></span><b>+${usd(seed)}</b></div>`);
@@ -1126,23 +1175,38 @@ async function reelE({ tmp, page, R }) {
   if (!buys.length && wait) {
     overlays.push({ png: await mid(`<div class="ep-card"><h3>Saving up</h3><div class="ep-row"><span>${esc(wait.label)}</span><b>${usd(wait.price)}</b></div><div class="ep-row total"><span>We have</span><b>${usd(T.after)}</b></div></div>`, 'cant'), from: at('cant').start, to: at('left').start, fade: 0.2 });
   }
-  const leftRows = [`<div class="ep-row total"><span>Left</span><b>${usd(T.after)}</b></div>`];
-  if (wait) leftRows.push(`<div class="ep-row"><span>Next: ${esc(wait.label)}</span><b>${usd(wait.price)}</b></div>`);
-  const leftEnd = lines.find((l) => l.key === 'next') ? at('next').end + 0.3 : at('cta').start;
-  overlays.push({ png: await mid(`<div class="ep-card"><h3>After today</h3>${leftRows.join('')}</div>`, 'left'), from: at('left').start, to: leftEnd, fade: 0.2 });
-  overlays.push({ png: await sign(tmp, `E${NN}`, 'Top comment', 'gets built'), from: at('cta').start + 0.1, to: D, fade: 0.2 });
+  if (has('left')) {
+    const leftRows = [`<div class="ep-row total"><span>Left</span><b>${usd(T.after)}</b></div>`];
+    if (wait) leftRows.push(`<div class="ep-row"><span>Next: ${esc(wait.label)}</span><b>${usd(wait.price)}</b></div>`);
+    const leftEnd = lines.find((l) => l.key === 'next') ? at('next').end + 0.3 : at('cta').start;
+    overlays.push({ png: await mid(`<div class="ep-card"><h3>After today</h3>${leftRows.join('')}</div>`, 'left'), from: at('left').start, to: leftEnd, fade: 0.2 });
+  }
+  // the two asks, one after the other: MOVE IN, then "the top comment gets built"
+  const ctaL = at('cta'), and = ctaL.words.find((w) => /^and$/i.test(w.w.replace(/\W/g, '')) && w.start > ctaL.start + 1)?.start ?? ctaL.start + (ctaL.end - ctaL.start) / 2;
+  overlays.push({ png: await sign(tmp, `E${NN}`, 'Comment', 'MOVE IN'), from: ctaL.start + 0.1, to: and, fade: 0.15 });
+  overlays.push({ png: await sign(tmp, `E${NN}`, 'Top comment', 'gets built'), from: and, to: D, fade: 0.15 });
 
-  const builtText = buys.length ? buys.map((b) => `${b.emoji} ${b.label} (${usd(b.price)}${b.city ? ', the city\'s own pick' : b.by && !b.home ? `, asked by @${b.by}` : b.home ? `, for @${b.by}` : ''})`).join('\n') : `Nothing yet: we're saving up for ${aOrAn(wait?.label ?? 'thing')} ${(wait?.label ?? 'something').toLowerCase()} (${usd(wait?.price ?? 0)}).`;
-  await finish(tmp, 'E', {
-    xf, folder: `episodes/episode-${NN}`, rewriteCaption: true,
+  const builtText = quiet ? 'Nothing was asked for yesterday, so nothing got built. Tell us what to build 👇' : buys.length ? buys.map((b) => `${b.emoji} ${b.label} (${usd(b.price)}${b.city ? ', the city\'s own pick' : b.by && !b.home ? `, asked by @${b.by}` : b.home ? `, for @${b.by}` : ''})`).join('\n') : `Nothing yet: we're saving up for ${aOrAn(wait?.label ?? 'thing')} ${(wait?.label ?? 'something').toLowerCase()} (${usd(wait?.price ?? 0)}).`;
+  const caption = `Kinsburg · Day ${N} 🏡\n\n${grew ? `${grew} ${grew === 1 ? 'person' : 'people'} moved in yesterday. ` : ''}Homes: ${nowRes.toLocaleString('en-US')} / 100,000. Every house is a real person on Instagram.${event ? `\n\n${event.caption}` : ''}\n\n${buys.length ? 'Built today:\n' : ''}${builtText}${quiet ? '' : `\n\nCity cash: ${usd(T.after)}.${wait ? ` Next up: ${wait.label} (${usd(wait.price)}).` : ''}`}${gift ? `\nSomeone gave the city ${usd(gift)}, anonymously 🎁` : ''}\n\n👉 Comment MOVE IN and the next house is yours.\n💬 Comment what we should build next. The top comment gets built.\n\n#kinsburg #citybuilder #virtualcity #isometric #cozygames`;
+  const done = await finish(tmp, 'E', {
+    xf, folder: `episodes/day-${NN}`, rewriteCaption: true,
     shots, overlays, voice: v, duration: D,
-    caption: `Kinsburg · Episode ${N} 🏗️\n\n${first ? 'Day 1 of building this city together.' : `Yesterday ${prevRes} people lived here. Today ${nowRes}.`} Every new neighbour and every new follower gives the city $1,500.${gift ? ` And today someone gave the city ${usd(gift)}, anonymously 🎁` : ''}\n\nBuilt today:\n${builtText}\n\nLeft in the bank: ${usd(T.after)}.${wait ? ` Next up: ${wait.label} (${usd(wait.price)}).` : ''}\n\nComment what we should build next. The top comment gets built. No house yet? Comment MOVE IN.\n\n#kinsburg #citybuilder #isometric #cozygames #buildingtogether`,
+    caption,
     coverBg: await thumbStill(page, tmp, `E${NN}`, { target: buys[0]?.target ?? square, zoom: buys.length ? 3.4 : 1.4, y: 0.72, rings: buys.map((b) => b.target) }),
     coverHtml: `<div style="position:absolute;left:60px;right:60px;top:${THUMB.top}px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;color:${C.white};font-weight:900;text-transform:uppercase;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 34px rgba(11,20,48,.6)">
-  <div class="ep-banner" style="font-size:92px;text-shadow:none">Kinsburg</div><div class="ep-pill" style="font-size:46px;text-shadow:none">Episode ${N}</div>
-  <div style="font-size:${buys.length ? 104 : 96}px;line-height:1.02;margin-top:20px;text-wrap:balance">${buys.length ? `We built ${esc(aOrAn(buys[0].label))} <span style="color:${C.gold}">${esc(buys[0].label.toLowerCase())}</span>` : `Saving up: <span style="color:${C.gold}">${usd(T.after)}</span>`}</div></div>`,
+  <div class="ep-banner" style="font-size:92px;text-shadow:none">Kinsburg</div><div class="ep-pill" style="font-size:46px;text-shadow:none">Day ${N}</div>
+  <div style="font-size:${buys.length ? 104 : 96}px;line-height:1.02;margin-top:20px;text-wrap:balance">${buys.length ? `We built ${esc(aOrAn(buys[0].label))} <span style="color:${C.gold}">${esc(buys[0].label.toLowerCase())}</span>` : `<span style="color:${C.gold}">${nowRes}</span> / 100,000 homes`}</div></div>`,
   });
-  return { episode: N, built: buys.map((b) => b.label), after: T.after };
+  // for the autopilot: the manifest publish.mjs reads (out/reel-YYYY-MM-DD.json)
+  if (args.manifest) {
+    const dir = resolveOut(String(args.manifest === true ? 'out' : args.manifest));
+    mkdirSync(dir, { recursive: true });
+    const stem = `reel-${new Date().toISOString().slice(0, 10)}`;
+    writeFileSync(join(dir, `${stem}.json`), JSON.stringify({ video: relative(ROOT, done.mp4), cover: relative(ROOT, done.cover), caption, probe: done.info, day: N, event: event?.title ?? null }, null, 2) + '\n');
+    writeFileSync(join(dir, 'caption.txt'), caption + '\n');
+    log(`manifest ${relative(ROOT, join(dir, `${stem}.json`))}`);
+  }
+  return { day: N, built: buys.map((b) => b.label), after: T.after, event: event?.title ?? null };
 }
 
 
@@ -1237,8 +1301,8 @@ async function reelTour({ tmp, page, R }) {
     keys: [{ t: 0, target: hookF.target, zoom: hookF.zoom * 1.1, y: hookF.y }, { t: d * 0.7, target: all.target, zoom: all.zoom, y: all.y }, { t: d, target: all.target, zoom: all.zoom * 1.03, y: all.y }],
     rings: byNum.map((r, i) => ({ id: r.id, from: 0.35 + (i / n) * (d * 0.75) })),
   }), grew
-    ? { head: `Last tour: ${before} people.<br>Today: <b>${n}</b>.`, sub: `${grew} new neighbours · ${(CITY_HOUSES - n).toLocaleString('en-US')} houses still empty` }
-    : { head: `It started with 3 people.<br>Now <b>${n}</b> live here.`, sub: `${(CITY_HOUSES - n).toLocaleString('en-US')} of ${CITY_HOUSES.toLocaleString('en-US')} houses still empty` },
+    ? { head: `Last tour: ${before} people.<br>Today: <b>${n}</b>.`, sub: `${grew} new neighbours · ${n} / ${CITY_HOUSES.toLocaleString('en-US')} homes` }
+    : { head: `It started with 3 people.<br>Now <b>${n}</b> live here.`, sub: `${n} / ${CITY_HOUSES.toLocaleString('en-US')} homes` },
   grew
     ? { text: `Last tour, ${before} people lived here. Today, ${n}.`, say: `Last tour, ${sayNumber(before)} people lived here. Today, ${sayNumber(n)}.` }
     : { text: `It started with 3 people. Now ${n} people live in this city.`, say: `It started with three people. Now, ${sayNumber(n)} people live in this city.` });
@@ -1429,7 +1493,7 @@ async function reelTour({ tmp, page, R }) {
   await finish(tmp, 'TR', {
     folder: `tour/city-tour-${TT}`,
     xf, shots, overlays, voice: v, duration: D, music: music.file, musicVolume: 1, rewriteCaption: true,
-    caption: `${hook.caption}\n\nKinsburg City Tour #${T}. ${grew ? `${grew} people moved in since the last tour. ` : 'Kinsburg started with 3 people. '}Now ${n} live here, every one of them a real person on Instagram with their name on their own home. ${(CITY_HOUSES - n).toLocaleString('en-US')} of the city's ${CITY_HOUSES.toLocaleString('en-US')} houses are still empty. Today's tour: ${streetList}.\n\n🏠 Houses: free, house #${next} is open\n🏝️ Villas: free for the first 100, ${left.villa} left (comment VILLA)\n🏙️ Skyscrapers: free for the first 100, ${left.skyscraper} left (comment SKYSCRAPER)\n${builds.length ? `🏗️ Built because you asked: ${builds.filter((b) => !b.city).map((b) => `${b.emoji} ${b.label} (@${b.by})`).join(', ')}\n` : ''}\nComing soon: your own Kinsburg resident card. The first ${FOUNDING.toLocaleString('en-US')} residents become Founding Residents.\n\n👉 Follow and comment MOVE IN to get your house.\n💬 Comment what we should build next. The top comment gets built.\n\nKinsburg is a community city project. Houses are virtual and free.\n\n#kinsburg #citybuilder #virtualcity #isometric #cozygames #buildwithme`,
+    caption: `${hook.caption}\n\nKinsburg City Tour #${T}. ${grew ? `${grew} people moved in since the last tour. ` : 'Kinsburg started with 3 people. '}Now ${n} live here, every one of them a real person on Instagram with their name on their own home. Homes: ${n} / ${CITY_HOUSES.toLocaleString('en-US')}. Today's tour: ${streetList}.\n\n🏠 Houses: free, house #${next} is open\n🏝️ Villas: free for the first 100, ${left.villa} left (comment VILLA)\n🏙️ Skyscrapers: free for the first 100, ${left.skyscraper} left (comment SKYSCRAPER)\n${builds.length ? `🏗️ Built because you asked: ${builds.filter((b) => !b.city).map((b) => `${b.emoji} ${b.label} (@${b.by})`).join(', ')}\n` : ''}\nComing soon: your own Kinsburg resident card. The first ${FOUNDING.toLocaleString('en-US')} residents become Founding Residents.\n\n👉 Follow and comment MOVE IN to get your house.\n💬 Comment what we should build next. The top comment gets built.\n\nKinsburg is a community city project. Houses are virtual and free.\n\n#kinsburg #citybuilder #virtualcity #isometric #cozygames #buildwithme`,
     coverBg: await thumbStill(page, tmp, 'TR', { target: hookF.target, zoom: hookF.zoom, y: 0.74, hour: 20.6, labels: R.filter((r) => onScreen(r.id, { ...hookF, y: 0.74 }, 1, 1180)).slice(0, 12).map((r) => tag(r, -1, 2)) }),
     coverHtml: `<div class="tr-shade" style="height:1100px"></div><div style="position:absolute;left:60px;right:60px;top:${THUMB.top}px;text-align:center;color:${C.white};font-weight:900;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 34px rgba(11,20,48,.6)">
   <div style="font-size:108px;line-height:1">${esc(hook.cover[0])}</div>

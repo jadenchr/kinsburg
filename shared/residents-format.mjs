@@ -12,7 +12,7 @@
 //
 // A resident's plot depends only on (seed, number), so the browser rebuilds the full CityData
 // from this list with the shared layout engine (cityDataFromCompact).
-import { CITY_HOUSES, buildCity, capacityFor, assignResidents, toCityData, hashString, mulberry32 } from './city-layout.mjs';
+import { buildCity, capacityFor, assignResidents, toCityData, hashString, mulberry32 } from './city-layout.mjs';
 
 export const FORMAT = 1;
 export const DEFAULT_SHARD_SIZE = 5000;
@@ -436,8 +436,7 @@ export function decodeShards(manifest, shardBodies) {
 
 /** Build the full CityData (src/types.ts) from a manifest + ordered residents, using the layout engine. */
 export function cityDataFromCompact(manifest, residents) {
-  const houses = Number(globalThis.KINSBURG_HOUSES) || CITY_HOUSES;
-  const city = buildCity({ seed: manifest.seed, capacity: Math.max(houses, capacityFor(residents.length)) });
+  const city = buildCity({ seed: manifest.seed, capacity: capacityFor(residents.length) });
   const placed = assignResidents(city, residents);
   return toCityData(city, placed, { name: manifest.name, account: manifest.account, foundedISO: manifest.foundedISO, demo: !!manifest.demo });
 }

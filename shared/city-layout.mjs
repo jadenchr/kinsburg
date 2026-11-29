@@ -13,7 +13,7 @@
 // town centre). Plot ids, resident -> plot links, street ids and house numbers are stable.
 
 export const CHUNK = 20; // tile pitch between arterial roads
-/** The live city is laid out with this many houses from the start: residents move into them one by one. */
+/** The city's goal: shown as "163 / 100,000 homes". Houses are still only built as people move in. */
 export const CITY_HOUSES = 100000;
 const P = CHUNK;
 const HP = P / 2;

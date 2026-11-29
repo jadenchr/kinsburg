@@ -1,7 +1,7 @@
 // Everything that stands on the ground: trees, lamps, lots, shops, civic buildings,
 // landmarks — plus the animated bits drawn fresh every frame on top of the chunks.
 import { COLORS, ROOFS, WALLS, alpha, mix, type SkyState } from '../theme';
-import { drawHouseEx, vacantStyle } from './house';
+import { drawHouseEx } from './house';
 import {
   HH, HW, box, fillPoly, glassColor, groundEllipse, hash, material, projX, projY, sideShade, trace, wallMat, type Proj,
 } from './iso';
@@ -43,12 +43,6 @@ export function drawEntry(ctx: CanvasRenderingContext2D, o: Obj, look: Look, det
       if (detail >= 1) drawLamp(ctx, o, look);
       return;
     case 'lot':
-      // a house plot nobody has moved into yet: a grey house with its lights off
-      if (!o.hold && o.plot?.kind === 'house') {
-        const p = projFor(o);
-        drawHouseEx(ctx, p.cx, p.cy, 64, { style: vacantStyle(o.plot.id), perks: [], sky, vacant: true }, detail, o.seed);
-        return;
-      }
       drawLot(ctx, o, look, detail);
       if (o.hold) drawHoldSign(ctx, o, look, detail, projFor(o));
       return;

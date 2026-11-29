@@ -17,7 +17,7 @@ overview: `#` occupied house, `o` empty house, `$` shop, `C` civic, `+` road, `=
 | --- | --- |
 | `buildCity({ seed, capacity })` | Builds the map with at least `capacity` house plots. Returns `{ width, height, tiles, streets, plots, landmarks, fillOrder, originX, originY, rings, chunks, houseCapacity, streetOf }` |
 | `capacityFor(n)` | House plots to build for `n` residents: `ceil(1.45n)`, so about 31% stay empty |
-| `CITY_HOUSES` | 100,000: the live city is always laid out with at least this many houses (`cityDataFromCompact`). Empty ones are drawn grey and unlit; residents move into them in order, so addresses never change |
+| `CITY_HOUSES` | 100,000: the city's goal, shown as "163 / 100,000 homes". Houses are still only built as people move in |
 | `assignResidents(city, residents)` | Gives `residents[i]` the plot `fillOrder[i]`, sets `plot.residentId`, and returns the residents with `plotId` set |
 | `nextFreePlot(city, count)` | The plot id the next resident would get (-1 if the city is full) |
 | `toCityData(city, residents, opts)` | Builds the `CityData` object from `src/types.ts` |
