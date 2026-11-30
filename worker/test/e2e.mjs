@@ -38,6 +38,7 @@ const VARS = {
   IG_REPLY_MAX_PER_RUN: '4', // one queued reply + a welcome + two refused welcomes (= an account block) fit in one poll
   IG_REPLY_WINDOW_SECONDS: '1', // production paces replies per 1-minute window; the tests poll faster
   IG_SCAN_EVERY_MINUTES: '1', // production scans every 10 minutes; the tests scan on every run
+  IG_CHAT_REPLIES: 'true',
   BUILD_HOUR_UTC: '24', // never build on the cron during tests: /admin/builds { run } builds on demand
   IG_CALLS_ENABLED: 'false',
   HOMES_LIMIT: '3',
@@ -57,6 +58,7 @@ const COMMENTS = {
       { id: 'c1', text: 'MOVE IN', username: 'new_person1' },
       { id: 'c2', text: 'move in 🏠🏠', username: 'Second.Person' },
       { id: 'c3', text: 'nice city!', username: 'lurker' },
+      { id: 'c3m', text: 'RUN FOR MAYORR 🗳️', username: 'lurker2' },
     ],
     [
       { id: 'c4', text: 'movein!!', username: 'third_person' },
@@ -273,6 +275,12 @@ try {
   const ids = new Set(data.residents.map((x) => x.id));
   for (const h of ['new_person1', 'second.person', 'third_person']) ok(ids.has(h), `joined @${h}`);
   ok(!ids.has('lurker'), 'comment without MOVE IN ignored');
+  qs = await (await admin('/admin/reply-queue')).json();
+  const chatRow = qs.replies.find((x) => x.comment_id === 'c3');
+  ok(chatRow?.status === 'queued' && chatRow.detail === 'auto' && /MOVE IN/.test(chatRow.message) && chatRow.message.split('\n').length === 2 && !/https?:|\.com/.test(chatRow.message),
+    'a compliment from someone new gets a queued two-line template reply inviting them to MOVE IN (no link)', chatRow);
+  ok(qs.replies.find((x) => x.comment_id === 'c3m')?.status === 'skipped', 'election comments get no reply (marked skipped)', qs.replies.find((x) => x.comment_id === 'c3m'));
+  ok(!qs.replies.some((x) => ['c1', 'c2'].includes(x.comment_id) && x.detail === 'auto'), 'MOVE IN comments are left to the welcomes');
   ok(!ids.has('bad..handle'), 'invalid handle not joined');
   ok(data.residents.length === 54, 'exactly 3 new residents (duplicate comment joined once)', data.residents.length);
   try { validateCityData(data); ok(true, 'city still valid after joins'); } catch (e) { ok(false, 'city still valid after joins', String(e)); }

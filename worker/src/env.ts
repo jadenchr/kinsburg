@@ -36,6 +36,10 @@ export interface Env {
   IG_REPLY_WINDOW_SECONDS?: string;
   /** minutes between comment scans; replies are flushed every minute (default 10) */
   IG_SCAN_EVERY_MINUTES?: string;
+  /** "true": template replies to comments that aren't MOVE IN (worker/src/chat.ts) */
+  IG_CHAT_REPLIES?: string;
+  /** most template replies queued per scan (default 60) */
+  IG_CHAT_MAX_PER_SCAN?: string;
   /** Most posts listed for comment scans (default 100); IG_MEDIA_LIMIT newest + a rotating batch are scanned. */
   IG_MEDIA_SCAN_MAX?: string;
   /** UTC hour after which the day's most-liked build requests are built (default 12). */

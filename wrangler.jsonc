@@ -58,6 +58,7 @@
     "IG_REPLY_WINDOW_SECONDS": "60",
     "IG_REPLY_MAX_PER_DAY": "150", // enough to clear the backlog in a day; Instagram has blocked the account at ~57/day before: lower this if blocks repeat
     "IG_SCAN_EVERY_MINUTES": "10", // the comment scan; replies are flushed every minute
+    "IG_CHAT_REPLIES": "true", // template replies to every other comment (questions, requests, compliments); elections, spam and insults get none
     // Turn these on only after Meta grants Advanced Access (App Review):
     "IG_DM_ENABLED": "false",            // MOVE IN / MOVE OUT by DM, follower badge
     "IG_PRIVATE_REPLY_ENABLED": "false", // one private "your house is ready" reply per new resident
