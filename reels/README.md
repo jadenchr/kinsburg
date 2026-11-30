@@ -10,16 +10,19 @@ Hashtag choices and what's working for similar accounts: [RESEARCH.md](RESEARCH.
 
 **Every video loops.** Its last half-second dissolves back into its own first frame, so when Instagram replays it there's no jump (the 6 7 Reel was built as an exact loop instead). New Reels, daily episodes and the daily GitHub Reel loop automatically. To loop any other video: `node scripts/reel/loop.mjs path/to/video.mp4` (it skips videos that already loop). If you add a sound in Instagram, pick one that doesn't fade out at the end.
 
-## Every day: tour or episode
+## Every day: the episode posts itself
 
-The two daily Reels take turns, by city day (the day number on kinsburg.com):
+Every day at 12:37 UTC, GitHub Actions ("Daily episode") records **Kinsburg · Day N** from the live
+city and posts it to @kinsburgtown:
+- Jadie narrates;
+- the homes card shows "163 / 100,000";
+- one event from the town (a new mayor, a fire saved or lost, the follower goal reached);
+- the comment wall and what got built;
+- two asks: comment MOVE IN, and comment what to build.
 
-| City day | Reel | Folder |
-|---|---|---|
-| Even (16, 18, 20…) | Money episode | `episodes/episode-NN/` |
-| Odd (15, 17, 19…) | City tour | `tour/city-tour-NN/` (a new numbered tour each time) |
+The video stays downloadable for 14 days from Actions → Daily episode. To pause it: `gh workflow disable "Daily episode"`.
 
-Make either one after 12:07 UTC, when the day's build run has happened. The episode command refuses on a tour day, so you can't mix them up.
+City tours and follow Reels are made by hand on top of that.
 
 ## City tour
 
@@ -54,7 +57,7 @@ The tour shows every resident's handle, like the episodes' comment wall. If some
 
 `episodes/episode-NN/` holds one "Kinsburg · Episode N" per day, made from that day's 12:00 UTC build run: residents yesterday → today, the city's money (move-ins and new followers at $1,500 each), the comment wall with real handles, what got built with its price, what's left and what's next. Jadie narrates. The caption is written from the same data, so it's always right for that day; post it as it is.
 
-Make an episode (on an even city day, after 12:07 UTC):
+Make an episode by hand (after 12:07 UTC, when the build run has happened):
 
 ```bash
 npm run reel:launch -- --only E --url https://kinsburg.com

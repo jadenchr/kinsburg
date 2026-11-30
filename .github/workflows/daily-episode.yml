@@ -1,7 +1,7 @@
 # Records the daily episode ("Kinsburg · Day N") from the live city, narrated by Jadie, and posts it
-# to @kinsburgtown. Meant for 12:37 UTC, half an hour after the 12:07 build run (the schedule is off
-# until a dry run has been checked). By hand from the Actions tab ("Run workflow"): a dry run by default, which records only and keeps
-# the video as a downloadable artifact.
+# to @kinsburgtown every day at 12:37 UTC, half an hour after the 12:07 build run it's made from.
+# By hand from the Actions tab ("Run workflow"): a dry run by default, which records only and keeps
+# the video as a downloadable artifact. To pause: gh workflow disable "Daily episode".
 #
 # Jadie's voice is Kokoro (kokoro-onnx, CPU only, no account). Its two model files (~350 MB) are
 # downloaded once, checked against fixed SHA-256 sums, and cached between runs.
@@ -9,9 +9,8 @@
 name: Daily episode
 
 on:
-  # Manual only for now. To post every day, add back:
-  #   schedule:
-  #     - cron: '37 12 * * *'
+  schedule:
+    - cron: '37 12 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
