@@ -36,7 +36,8 @@ const VARS = {
   SIM_RANDOM_INCIDENTS: 'false',
   IG_REPLY_ENABLED: 'true', // production keeps routine replies off; the tests still exercise the pacing and pause
   IG_REPLY_MAX_PER_RUN: '4', // one queued reply + a welcome + two refused welcomes (= an account block) fit in one poll
-  IG_REPLY_WINDOW_SECONDS: '1', // production paces replies per 10-minute window; the tests poll faster
+  IG_REPLY_WINDOW_SECONDS: '1', // production paces replies per 1-minute window; the tests poll faster
+  IG_SCAN_EVERY_MINUTES: '1', // production scans every 10 minutes; the tests scan on every run
   BUILD_HOUR_UTC: '24', // never build on the cron during tests: /admin/builds { run } builds on demand
   IG_CALLS_ENABLED: 'false',
   HOMES_LIMIT: '3',

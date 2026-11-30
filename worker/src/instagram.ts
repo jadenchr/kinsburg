@@ -326,7 +326,7 @@ export async function pollComments(env: Env) {
   }
   const report = await processComments(env, comments, 'comment', ig);
   const buildReqs = await processBuildComments(env, comments);
-  const catchUp = await replyToMissed(env, comments, ig, await replyAllowance(env));
+  const catchUp = await replyToMissed(env, comments, ig, await replyAllowance(env), false, true);
   const town = await processTownComments(env, comments);
   const cast = await processCastComments(env, comments);
   const life = await processLifeComments(env, comments);
@@ -336,7 +336,7 @@ export async function pollComments(env: Env) {
   const follows = await recordFollowers(env, ig);
   const closed = await closeDuePolls(env);
   const healed = await healSnapshots(env);
-  const summary = { media: media.length, mediaTotal, comments: comments.length, fetches: ig.fetches, errors: errors.length, healed, town, cast: cast.cast, life, sim, politics, homes, follows, pollsClosed: closed, ...report, catchUpReplies: catchUp.replied, buildRequests: buildReqs.requests };
+  const summary = { media: media.length, mediaTotal, comments: comments.length, fetches: ig.fetches, errors: errors.length, healed, town, cast: cast.cast, life, sim, politics, homes, follows, pollsClosed: closed, ...report, catchUpReplies: catchUp.replied, catchUpQueued: catchUp.queued, buildRequests: buildReqs.requests };
   log('poll_done', summary);
   if (report.fresh || errors.length) await env.DB.batch([eventStmt(env, 'poll', null, { ...summary, errors: errors.slice(0, 5) })]);
   return summary;
@@ -556,16 +556,17 @@ function repliedByCity(env: Env, c: any): boolean {
  * Gated twice: processed_comments.replied must be 0 and the comment must not already carry a
  * reply from the city account. Other comments never get an automatic reply.
  */
-export async function replyToMissed(env: Env, comments: IgComment[], client: IgClient, budget: number, dryRun = false) {
-  const out = { candidates: 0, replied: 0, errors: 0, planned: [] as Array<{ handle: string; text: string }> };
-  if (env.IG_REPLY_ENABLED !== 'true' || budget <= 0) return out;
+export async function replyToMissed(env: Env, comments: IgComment[], client: IgClient, budget: number, dryRun = false, queueRest = false) {
+  const out = { candidates: 0, replied: 0, errors: 0, queued: 0, planned: [] as Array<{ handle: string; text: string }> };
+  if (env.IG_REPLY_ENABLED !== 'true' || (budget <= 0 && !queueRest)) return out;
   const own = env.CITY_ACCOUNT.toLowerCase();
   const moveIns = comments.filter((c) => c.username.toLowerCase() !== own && !c.repliedByUs && matchesMoveIn(c.text));
   if (!moveIns.length) return out;
   const ids = moveIns.map((c) => c.id).slice(0, 90);
   const rows = (await env.DB.prepare(
     `SELECT p.comment_id, p.handle, p.result, r.number, r.job FROM processed_comments p LEFT JOIN residents r ON r.handle = p.handle
-     WHERE p.replied = 0 AND p.result IN ('joined', 'exists') AND p.comment_id IN (${ids.map(() => '?').join(',')})`,
+     WHERE p.replied = 0 AND p.result IN ('joined', 'exists') AND p.comment_id IN (${ids.map(() => '?').join(',')})
+       AND p.comment_id NOT IN (SELECT comment_id FROM reply_queue)`,
   ).bind(...ids).all<{ comment_id: string; handle: string; result: string; number: number | null; job: number | null }>()).results;
   out.candidates = rows.length;
   for (const row of rows.slice(0, budget)) {
@@ -583,6 +584,15 @@ export async function replyToMissed(env: Env, comments: IgComment[], client: IgC
     }
   }
   if (out.replied + out.errors) await noteReplies(env, out.replied + out.errors); // failed attempts count toward the pace too
+  // the rest wait in the reply queue, which the cron sends every minute at the reply pace
+  if (queueRest && !dryRun) {
+    for (const row of rows.slice(Math.max(0, budget))) {
+      const text = await replyText(env, row.handle, row.number ?? undefined, row.result === 'exists', row.job ?? undefined);
+      await env.DB.prepare(`INSERT INTO reply_queue (comment_id, handle, message) VALUES (?1, ?2, ?3) ON CONFLICT(comment_id) DO NOTHING`)
+        .bind(row.comment_id, row.handle, text).run();
+      out.queued++;
+    }
+  }
   return out;
 }
 

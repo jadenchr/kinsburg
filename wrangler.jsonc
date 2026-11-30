@@ -34,7 +34,7 @@
 
   "triggers": {
     "crons": [
-      "*/10 * * * *", // Instagram comments: queued replies + the comment scan, every 10 min
+      "* * * * *", // Instagram comments: queued replies every minute, the comment scan every 10 min
       "7,22,37,52 * * * *", // the city: builds, simulation, politics, announcements, every 15 min (96 steps a day)
       "41 3 * * 1"          // weekly long-lived Instagram token refresh (Mondays 03:41 UTC)
     ]
@@ -52,10 +52,12 @@
     "IG_API_BASE": "https://graph.facebook.com/v27.0",
     "META_APP_ID": "2198331804450174",
     "IG_MEDIA_LIMIT": "6", // each scan: the 6 newest posts + 6 older ones in rotation, so every Reel is covered
-    "IG_REPLY_ENABLED": "true", // welcome replies, paced: they share the 2-per-run / 80-a-day allowance with queued replies and pause during blocks
+    "IG_REPLY_ENABLED": "true", // welcome replies, paced: they share the 2-a-minute / 150-a-day allowance with queued replies and pause during blocks
     "IG_CALLS_ENABLED": "true", // announce calls for help and elections under the latest post
-    "IG_REPLY_MAX_PER_RUN": "2", // a human pace; Instagram blocks bursts of replies
-    "IG_REPLY_MAX_PER_DAY": "50", // Instagram blocked the account after ~57 replies in a day at 8/hour
+    "IG_REPLY_MAX_PER_RUN": "2", // replies per window (below): 2 a minute
+    "IG_REPLY_WINDOW_SECONDS": "60",
+    "IG_REPLY_MAX_PER_DAY": "150", // enough to clear the backlog in a day; Instagram has blocked the account at ~57/day before: lower this if blocks repeat
+    "IG_SCAN_EVERY_MINUTES": "10", // the comment scan; replies are flushed every minute
     // Turn these on only after Meta grants Advanced Access (App Review):
     "IG_DM_ENABLED": "false",            // MOVE IN / MOVE OUT by DM, follower badge
     "IG_PRIVATE_REPLY_ENABLED": "false", // one private "your house is ready" reply per new resident

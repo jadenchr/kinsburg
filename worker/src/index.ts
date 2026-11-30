@@ -107,7 +107,8 @@ export default {
 
   /**
    * Three schedules (wrangler.jsonc):
-   *   COMMENTS_CRON  every 10 min: queued replies, then the comment scan (joins, welcomes, requests)
+   *   COMMENTS_CRON  every minute: queued replies (2 a minute, IG_REPLY_WINDOW_SECONDS); every
+   *                  IG_SCAN_EVERY_MINUTES (10) also the comment scan (joins, welcomes, requests)
    *   CITY_CRON      every 15 min, between them: daily builds, bestie holds, the simulation,
    *                  politics and announcements (the simulation counts 96 steps a day)
    *   weekly         token refresh
@@ -128,6 +129,10 @@ export default {
       } catch (err) {
         log('replies_failed', { error: String(err) });
       }
+      // the scan reads every post's comments, so it stays at every 10 minutes; welcomes it finds
+      // are queued and go out with the per-minute flush above
+      const every = Math.max(1, Number(env.IG_SCAN_EVERY_MINUTES ?? 10) | 0);
+      if (new Date(controller.scheduledTime).getUTCMinutes() % every !== 0) return;
       try {
         await pollComments(env);
       } catch (err) {
