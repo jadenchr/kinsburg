@@ -1,0 +1,72 @@
+# Records the daily episode ("Kinsburg · Day N") from the live city, narrated by Jadie, and posts it
+# to @kinsburgtown. Meant for 12:37 UTC, half an hour after the 12:07 build run (the schedule is off
+# until a dry run has been checked). By hand from the Actions tab ("Run workflow"): a dry run by default, which records only and keeps
+# the video as a downloadable artifact.
+#
+# Jadie's voice is Kokoro (kokoro-onnx, CPU only, no account). Its two model files (~350 MB) are
+# downloaded once, checked against fixed SHA-256 sums, and cached between runs.
+# Needs the repository secret ADMIN_TOKEN and the variable KINSBURG_URL (same as the old Daily reel).
+name: Daily episode
+
+on:
+  # Manual only for now. To post every day, add back:
+  #   schedule:
+  #     - cron: '37 12 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Record only, do not post'
+        type: boolean
+        default: true
+
+concurrency: { group: daily-episode, cancel-in-progress: false }
+
+jobs:
+  episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KINSBURG_URL: ${{ vars.KINSBURG_URL }}
+      KOKORO_DIR: ${{ github.workspace }}/.kokoro
+      KOKORO_PYTHON: python3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Install ffmpeg and an emoji font
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji
+      - name: Check Chrome
+        run: google-chrome --version
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install the voice
+        run: python3 -m pip install --quiet kokoro-onnx==0.6.1 soundfile numpy
+      - uses: actions/cache@v4
+        with:
+          path: .kokoro
+          key: kokoro-model-files-v1.0
+      - name: Voice model files (pinned)
+        run: |
+          mkdir -p .kokoro && cd .kokoro
+          get() {
+            [ -f "$1" ] || curl -sSfL -o "$1" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$1"
+            echo "$2  $1" | sha256sum -c -
+          }
+          get kokoro-v1.0.onnx 7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5
+          get voices-v1.0.bin bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d
+      - name: Record
+        run: node scripts/reel/launch.mjs --only E --url "$KINSBURG_URL" --manifest out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: episode
+          path: |
+            out/
+            reels/episodes/
+          retention-days: 14
+      - name: Publish to Instagram
+        if: ${{ github.event_name == 'schedule' || inputs.dry_run == false }}
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: node scripts/reel/publish.mjs --publish
