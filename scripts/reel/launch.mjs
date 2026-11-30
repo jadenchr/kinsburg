@@ -25,6 +25,7 @@ import { ambientArgs, loopVideo, parseArgs, probe, run, sleep } from './lib.mjs'
 import { BUILD_BY_KIND } from '../../shared/builds.mjs';
 import { BAR, writeMusic } from './music.mjs';
 import { CITY_HOUSES } from '../../shared/city-layout.mjs';
+import { buildPrice } from '../../shared/economy.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = parseArgs();
@@ -36,6 +37,7 @@ const FOLDER = {
   A: 'launch/launch-01-yours-is-still-dark', B: 'launch/launch-02-comment-two-words', C: 'launch/launch-03-the-city-picks-your-job',
   D: 'launch/launch-04-house-number-4-is-empty', T1: 'in-this-town/in-this-town-01-rules-of-kinsburg', L1: 'live/live-01-lets-build-this-city',
   T2: 'in-this-town/in-this-town-02-six-seven', T3: 'in-this-town/in-this-town-03-the-update',
+  F1: 'follow/follow-01-1500-a-follow',
   // TR (city tours) picks its own folder: tour/city-tour-NN
   // E (daily episodes) picks its own folder: episodes/episode-NN
 };
@@ -82,7 +84,8 @@ async function cityPage(base) {
 
 // ── narration ────────────────────────────────────────────────────────────────
 async function narrate(tmp, id, lines, character) {
-  if (!existsSync(KOKORO_PYTHON)) throw new Error(`Kokoro not found at ${KOKORO_PYTHON} (set KOKORO_PYTHON)`);
+  // a path must exist; a bare command ("python3", as on GitHub Actions) is looked up on PATH
+  if (KOKORO_PYTHON.includes('/') && !existsSync(KOKORO_PYTHON)) throw new Error(`Kokoro not found at ${KOKORO_PYTHON} (set KOKORO_PYTHON)`);
   const src = join(tmp, `${id}-lines.json`), wav = join(tmp, `${id}-vo.wav`), tj = join(tmp, `${id}-vo.json`);
   // *word* only marks a gold caption: never let the voice read the asterisks out
   lines = lines.map((l) => ({ ...l, say: (l.say ?? l.text).replace(/\*/g, '') }));
@@ -182,6 +185,7 @@ const CSS = `
 .ep-tag{position:absolute;left:0;right:0;top:820px;display:flex;justify-content:center}
 .ep-tag div{background:${C.white};color:${C.ink};border:5px solid ${C.ink};border-radius:16px;padding:10px 26px;font-size:46px;font-weight:900;text-transform:uppercase}
 .ep-minus{position:absolute;left:0;right:0;top:700px;text-align:center;font-size:110px;font-weight:900;color:#e2574a;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 30px rgba(11,20,48,.5)}
+.f-plus{position:absolute;left:0;right:0;top:760px;text-align:center;font-size:120px;font-weight:900;color:#7fd38a;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 30px rgba(11,20,48,.5)}
 .tr-shade{position:absolute;left:0;right:0;top:0;height:760px;background:linear-gradient(rgba(8,14,34,.62),rgba(8,14,34,.38) 55%,rgba(8,14,34,0))}
 .tr-top{position:absolute;left:64px;right:64px;top:250px;text-align:center;color:${C.white};text-shadow:0 3px 0 rgba(11,20,48,.45),0 8px 28px rgba(11,20,48,.55)}
 .tr-kick{font-size:27px;font-weight:800;letter-spacing:.34em;text-transform:uppercase;color:${C.gold}}
@@ -1002,6 +1006,12 @@ function pickEvent(town, T, R) {
   const now = Date.parse(T.at ?? '') || Date.now();
   const fresh = (i) => i.closedAt && Date.parse(i.closedAt) >= now - 30 * 3600e3 && Date.parse(i.closedAt) <= now + 3600e3;
   const who = (h) => R.find((r) => r.handle.toLowerCase() === String(h ?? '').toLowerCase());
+  // the follower goal reached: the biggest news there is
+  const goal = town?.cityCash?.goal;
+  if (goal?.done && Date.parse(goal.done.at) >= now - 30 * 3600e3) {
+    const label = kindLabel(goal.kind).toLowerCase();
+    return { target: `build:${goal.done.buildId}`, title: `${kindEmoji(goal.kind)} ${kindLabel(goal.kind)}`, sub: `${goal.target} followers did this`, text: `We hit *${goal.target}* followers. So the ${label} is *up*.`, caption: `${kindEmoji(goal.kind)} We hit ${goal.target} followers, so the city built the ${label}. Promise kept.` };
+  }
   const mayor = town?.politics?.mayor;
   if (mayor && mayor.sinceDay >= T.day - 1 && who(mayor.handle)) {
     return { target: who(mayor.handle).id, title: '🏛️ New mayor', sub: `@${mayor.handle}`, text: 'And Kinsburg has a new *mayor*.', caption: `🏛️ Kinsburg has a new mayor: @${mayor.handle}.` };
@@ -1100,8 +1110,12 @@ async function reelE({ tmp, page, R }) {
       rings: [...newest.map((r, i) => ({ id: r.id, from: loc(at('people').start) + 0.2 + (i / Math.max(1, newest.length)) * 1.0 }))],
     };
   });
+  // tall homes need a wider shot, or the tag above the roof ends up off the top of the frame
+  const evHome = event ? R.find((r) => r.id === event.target)?.home : null;
+  const evBuild = !!event?.target.startsWith('build:');
+  const evZ = evBuild ? 1.9 : evHome === 'skyscraper' ? 1.7 : evHome === 'villa' ? 2.6 : 3.4, evY = evHome === 'skyscraper' ? 0.78 : 0.68;
   if (event) B(['event'], (d) => ({
-    keys: [{ t: 0, target: event.target, zoom: 3.4, y: 0.64 }, { t: d, target: event.target, zoom: 3.8, y: 0.64 }],
+    keys: [{ t: 0, target: event.target, zoom: evZ, y: evY }, { t: d, target: event.target, zoom: evZ * 1.1, y: evY }],
     rings: [{ id: event.target, from: 0.3 }],
     labels: [{ id: event.target, text: event.title, sub: event.sub, from: 0.3, to: d + 1 }],
   }));
@@ -1187,7 +1201,8 @@ async function reelE({ tmp, page, R }) {
   overlays.push({ png: await sign(tmp, `E${NN}`, 'Top comment', 'gets built'), from: and, to: D, fade: 0.15 });
 
   const builtText = quiet ? 'Nothing was asked for yesterday, so nothing got built. Tell us what to build 👇' : buys.length ? buys.map((b) => `${b.emoji} ${b.label} (${usd(b.price)}${b.city ? ', the city\'s own pick' : b.by && !b.home ? `, asked by @${b.by}` : b.home ? `, for @${b.by}` : ''})`).join('\n') : `Nothing yet: we're saving up for ${aOrAn(wait?.label ?? 'thing')} ${(wait?.label ?? 'something').toLowerCase()} (${usd(wait?.price ?? 0)}).`;
-  const caption = `Kinsburg · Day ${N} 🏡\n\n${grew ? `${grew} ${grew === 1 ? 'person' : 'people'} moved in yesterday. ` : ''}Homes: ${nowRes.toLocaleString('en-US')} / 100,000. Every house is a real person on Instagram.${event ? `\n\n${event.caption}` : ''}\n\n${buys.length ? 'Built today:\n' : ''}${builtText}${quiet ? '' : `\n\nCity cash: ${usd(T.after)}.${wait ? ` Next up: ${wait.label} (${usd(wait.price)}).` : ''}`}${gift ? `\nSomeone gave the city ${usd(gift)}, anonymously 🎁` : ''}\n\n👉 Comment MOVE IN and the next house is yours.\n💬 Comment what we should build next. The top comment gets built.\n\n#kinsburg #citybuilder #virtualcity #isometric #cozygames`;
+  const fg = town?.cityCash?.goal, fgLine = fg && !fg.done ? `\n\n${kindEmoji(fg.kind)} Follower goal: ${(town.cityCash.followers ?? fg.from).toLocaleString('en-US')} / ${fg.target.toLocaleString('en-US')}. At ${fg.target}, the city builds the ${kindLabel(fg.kind).toLowerCase()}. Every follow also puts $1,500 in the bank.` : '';
+  const caption = `Kinsburg · Day ${N} 🏡\n\n${grew ? `${grew} ${grew === 1 ? 'person' : 'people'} moved in yesterday. ` : ''}Homes: ${nowRes.toLocaleString('en-US')} / 100,000. Every house is a real person on Instagram.${event ? `\n\n${event.caption}` : ''}${fgLine}\n\n${buys.length ? 'Built today:\n' : ''}${builtText}${quiet ? '' : `\n\nCity cash: ${usd(T.after)}.${wait ? ` Next up: ${wait.label} (${usd(wait.price)}).` : ''}`}${gift ? `\nSomeone gave the city ${usd(gift)}, anonymously 🎁` : ''}\n\n👉 Comment MOVE IN and the next house is yours.\n💬 Comment what we should build next. The top comment gets built.\n\n#kinsburg #citybuilder #virtualcity #isometric #cozygames`;
   const done = await finish(tmp, 'E', {
     xf, folder: `episodes/day-${NN}`, rewriteCaption: true,
     shots, overlays, voice: v, duration: D,
@@ -1209,6 +1224,117 @@ async function reelE({ tmp, page, R }) {
   return { day: N, built: buys.map((b) => b.label), after: T.after, event: event?.title ?? null };
 }
 
+
+// ── Follow Reel #1: "$1,500 a follow. 84 of you buys a ferris wheel." ──
+// Made to get follows (docs/reels-research-2026-11.md): following does something you can see (the city's
+// bank, a public goal), there's a slot with your name on it (the next house), one ask. Every number is
+// live from the city. The goal is a promise: when followers reach it, the city builds the ferris wheel.
+//   npm run reel:launch -- --only F1 --url https://kinsburg.com
+async function reelF1({ tmp, page, R }) {
+  const town = await page.evaluate(() => fetch('/api/city/town.json').then((r) => r.json()));
+  const cc = town.cityCash, cash = cc.cash, followers = cc.followers, per = cc.income?.follower ?? 1500;
+  const price = buildPrice('ferris'), need = Math.ceil(price / per), goal = followers + need, house = R.length + 1;
+  const asked = (town.builds ?? []).filter((b) => b.by !== (town.account ?? 'kinsburgtown')).slice(0, 3)
+    .map((b) => ({ id: `build:${b.id}`, by: b.by, label: kindLabel(b.kind), emoji: kindEmoji(b.kind) }));
+  const list = asked.map((b, i) => (i === 0 ? `${aOrAn(b.label)} ${b.label.toLowerCase()}` : `Then ${aOrAn(b.label)} ${b.label.toLowerCase()}`)).join('. ');
+  const M = (n) => sayMoney(n);
+
+  // ── what Jadie says, one shot per line ──
+  const sections = [];
+  const S = (key, line, build, text, min = 2.4) => sections.push({ key, line, build, text, min });
+  const square = 'landmark:townhall', lake = 'landmark:lighthouse';
+  const home = { at: JADIE, dx: -36, dy: -18 };
+  S('hook1', { text: `${usd(per)} a follow.`, say: `${cap1(M(per))} a follow.` },
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 1.5, y: 0.62 }, { t: d, target: square, zoom: 1.7, y: 0.62 }] }),
+    { head: `<b>${usd(per)}</b> a follow.` }, 1.6);
+  S('hook2', { text: `${need} of you buys a ferris wheel.`, say: `${cap1(sayNumber(need))} of you buys a ferris wheel.` },
+    (d) => ({ keys: [{ t: 0, target: lake, zoom: 1.1, y: 0.6 }, { t: d, target: lake, zoom: 1.25, y: 0.6 }] }),
+    { head: `<b>${need}</b> of you = a ferris wheel 🎡` });
+  S('bank', { text: `Every follow puts ${usd(per)} in this city's bank.`, say: `Every follow puts ${M(per)} in this city's bank.` },
+    (d) => ({ keys: [{ t: 0, target: 'actor:jadie', zoom: 8.6, y: 0.58 }, { t: d, target: 'actor:jadie', zoom: 9.0, y: 0.58 }], actors: [{ id: 'jadie', keys: [{ t: 0, ...home, pose: 'point', face: 1, pet: 'dog' }, { t: d, ...home, pose: 'point', face: 1 }] }] }),
+    { head: 'Every follow', sub: `+${usd(per)} to the city’s bank`, plus: true });
+  if (asked.length) S('built', { text: `That bank built ${list}.` },
+    (d) => ({ keys: [{ t: 0, target: asked[0].id, zoom: 1.5, y: 0.66 }, { t: d, target: asked[0].id, zoom: 1.7, y: 0.66 }],
+      labels: asked.map((b, k) => ({ id: b.id, text: `${b.emoji} ${b.label}`, sub: `asked by @${b.by}`, from: 0.2 + k * 0.6, to: d + 1 })),
+      rings: asked.map((b, k) => ({ id: b.id, from: 0.2 + k * 0.6 })) }),
+    { head: 'You asked. <b>It built.</b>' }, 3.2);
+  S('price', { text: `A ferris wheel's ${usd(price)}.`, say: `A ferris wheel is ${M(price)}.` },
+    (d) => ({ keys: [{ t: 0, target: lake, zoom: 1.4, y: 0.6 }, { t: d, target: lake, zoom: 1.55, y: 0.6 }] }),
+    { head: '🎡 Ferris wheel', sub: `${usd(price)} = ${need} follows` });
+  S('deal', { text: "So here's the deal." },
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 1.0, y: 0.6 }, { t: d, target: square, zoom: 0.8, y: 0.6 }], rings: R.map((r) => ({ id: r.id, from: 0 })) }),
+    { head: 'The deal' }, 1.6);
+  S('goal', { text: `Get us from ${followers} followers to ${goal}, and it goes up.`, say: `Get us from ${sayNumber(followers)} followers to ${sayNumber(goal)}, and it goes up.` },
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 0.8, y: 0.6 }, { t: d, target: square, zoom: 0.72, y: 0.6 }], rings: R.map((r) => ({ id: r.id, from: -1 })) }),
+    { head: `<b>${goal}</b> followers = 🎡`, goal: true }, 3.4);
+  S('move', { text: "And you don't just follow, you move in." },
+    (d) => ({ keys: [{ t: 0, target: 'next', zoom: 2.6, y: 0.64 }, { t: d, target: 'next', zoom: 3.0, y: 0.64 }], rings: [{ id: 'next', from: 0.3 }] }),
+    { head: 'You move in.' });
+  S('house', { text: `Comment MOVE IN, and house ${house} has your name on it.`, say: `Comment, move in, and house number ${sayNumber(house)} has your name on it.` },
+    (d) => ({ keys: [{ t: 0, target: 'next', zoom: 3.0, y: 0.64 }, { t: d, target: 'next', zoom: 3.5, y: 0.64 }], rings: [{ id: 'next', from: 0 }],
+      labels: [{ id: 'next', num: `#${house}`, text: '@your_name', from: 0.4, to: d + 1 }] }),
+    { head: `House <b>#${house}</b> is empty`, sub: 'Comment MOVE IN' });
+  S('end', { text: `${need} follows. Let's build it.`, say: `${cap1(sayNumber(need))} follows. Let's build it.` },
+    (d) => ({ keys: [{ t: 0, target: 'actor:jadie', zoom: 8.2, y: 0.58 }, { t: d, target: 'actor:jadie', zoom: 8.8, y: 0.58 }], actors: [{ id: 'jadie', keys: [{ t: 0, ...home, pose: 'wave', pet: 'dog' }, { t: d, ...home, pose: 'wave' }] }] }),
+    { head: `<b>${need}</b> follows.`, sub: "Let's build it.", sign: true }, 2.6);
+
+  // ── voice: one narration, each line laid at its shot's start; shots last about as long as the line ──
+  const raw = await narrate(tmp, 'F1', sections.map((sc) => ({ ...sc.line, gap: 0.3 })), JADIE_VOICE);
+  const LEAD = 0.1, TAIL = 0.4;
+  let t = 0;
+  sections.forEach((sc, k) => {
+    sc.said = raw.lines[k];
+    sc.from = t;
+    t += Math.max(sc.min, LEAD + (sc.said.end - sc.said.start) + TAIL);
+    sc.to = t;
+  });
+  const D = t, xf = 0.18;
+  const voWav = join(tmp, 'F1-vo-placed.wav');
+  if (args.debug) log('F1 lines', JSON.stringify(sections.map((sc) => [sc.key, sc.from, sc.said?.start, sc.said?.end])));
+  await run(FFMPEG, ['-hide_banner', '-y', '-i', raw.wav, '-filter_complex',
+    sections.map((sc, k) => `[0]atrim=${Math.max(0, sc.said.start - 0.03).toFixed(3)}:${(sc.said.end + 0.1).toFixed(3)},asetpts=PTS-STARTPTS,adelay=delays=${Math.round((sc.from + (k ? LEAD : 0.03)) * 1000)}:all=1[p${k}]`).join(';')
+      + `;${sections.map((_, k) => `[p${k}]`).join('')}amix=inputs=${sections.length}:normalize=0,apad,atrim=0:${D.toFixed(3)}[o]`,
+    '-map', '[o]', '-ar', '48000', '-ac', '1', voWav]);
+  const v = { wav: voWav, duration: D, lines: sections.map((sc, k) => ({ ...raw.lines[k], start: sc.from + LEAD, end: sc.from + LEAD + (sc.said.end - sc.said.start) })) };
+  log(`F1: ${sections.map((sc) => `${sc.key} ${(sc.to - sc.from).toFixed(1)}s`).join(', ')} = ${D.toFixed(1)} s`);
+
+  // ── film ──
+  const shots = [];
+  for (const [i, sc] of sections.entries()) {
+    const d = sc.to - sc.from + (i < sections.length - 1 ? xf : 0);
+    const talk = [{ from: LEAD, to: LEAD + (sc.said.end - sc.said.start) }];
+    const spec = sc.build(d);
+    shots.push({ file: await film(page, tmp, `F1-${i}`, { duration: d, ease: 'sine', newcomerTags: false, hours: [{ t: 0, h: 21 }], ...spec, actors: (spec.actors ?? []).map((a) => ({ ...a, talk })) }), at: sc.from });
+  }
+
+  // ── overlays: the shade, the bank chip, each shot's headline, the +$1,500 pops, the goal bar ──
+  const overlays = [{ png: await png(join(tmp, 'F1-shade.png'), '<div class="tr-shade"></div>'), from: 0, to: D, noFade: true }];
+  for (const [i, sc] of sections.entries()) {
+    const x = sc.text;
+    let html = `<div class="tr-top"><div class="tr-kick">Kinsburg</div><div class="tr-head">${x.head}</div>${x.sub ? `<div class="tr-sub">${esc(x.sub)}</div>` : ''}</div>`;
+    if (x.goal) {
+      const pct = Math.min(100, (followers / goal) * 100).toFixed(1);
+      html += `<div class="tr-mid" style="top:1060px"><div class="tr-prog"><div><i style="width:${pct}%"></i></div><span><b>${followers}</b> / ${goal} followers · ${need} to go</span></div></div>`;
+    }
+    overlays.push({ png: await png(join(tmp, `F1-text-${i}.png`), html), from: i === 0 ? 0 : sc.from + 0.04, to: sc.to + 0.04, fade: i === 0 ? 0.01 : 0.15 });
+    if (x.plus) for (let k = 0; k < 3; k++) overlays.push({ png: await png(join(tmp, `F1-plus-${k}.png`), `<div class="f-plus" style="transform:translateX(${[-250, 0, 250][k]}px);top:${[880, 800, 880][k]}px">+${usd(per)}</div>`), from: sc.from + 0.4 + k * 0.7, to: sc.from + 1.5 + k * 0.7, fade: 0.2, rise: 150 });
+    if (x.sign) {
+      overlays.push({ png: await sign(tmp, 'F1', 'Follow', `${need} to go`), from: sc.from + 0.2, to: D, fade: 0.15 });
+    }
+  }
+  overlays.push({ png: await png(join(tmp, 'F1-bank.png'), `<div class="ep-hud" style="top:600px"><div class="ep-chip"><span>City bank</span><b>${usd(cash)}</b></div><div class="ep-chip"><span>Followers</span><b>${followers}<small style="font-size:26px;opacity:.75"> / ${goal}</small></b></div></div>`), from: 0, to: sections.find((s) => s.key === 'bank').to, fade: 0.15 });
+
+  const caption = `Follow, and ${usd(per)} goes into Kinsburg's bank. ${need} of you buys a ferris wheel 🎡\n\nHere's the deal: get us from ${followers} followers to ${goal}, and the city builds a ferris wheel (${usd(price)}).\n\nKinsburg is a virtual city builder you play from the comments, and every house in it belongs to a real person on Instagram. ${R.length} so far, on the way to 100,000. The bank's at ${usd(cash)} and it already paid for ${asked.map((b) => `${aOrAn(b.label)} ${b.label.toLowerCase()}`).join(', ')}.\n\nNo house yet? Comment MOVE IN and house #${house} has your name on it.\n\n#kinsburg #citybuilder #virtualcity`;
+  await finish(tmp, 'F1', {
+    xf, shots, overlays, voice: v, duration: D, rewriteCaption: true, caption,
+    coverBg: await thumbStill(page, tmp, 'F1', { target: square, zoom: 1.3, y: 0.74, hour: 21 }),
+    coverHtml: `<div class="tr-shade" style="height:1100px"></div><div style="position:absolute;left:60px;right:60px;top:${THUMB.top}px;text-align:center;color:${C.white};font-weight:900;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 34px rgba(11,20,48,.6)">
+  <div style="font-size:250px;line-height:.95;color:${C.gold};letter-spacing:-.03em">${usd(per)}</div>
+  <div style="font-size:110px;line-height:1;margin:6px 0 22px">a follow</div>
+  <div style="display:inline-block;background:${C.gold};color:${C.ink};border-radius:999px;padding:14px 40px;font-size:60px;text-shadow:none">${need} = a ferris wheel 🎡</div></div>`,
+  });
+  return { followers, goal, need, house };
+}
 
 // ── City tour: "Every follower who comments MOVE IN gets a house in this city" ──
 // Made like Keystone City's tour (own.ur.property): Jadie says the hook, then music and big text tour
@@ -1519,7 +1645,7 @@ try {
   };
   const right = `${R.length.toLocaleString('en-US')} residents`;
   log(`${R.length} residents${demo ? ' (sample residents: re-run with --url after launch)' : ''}`);
-  for (const [id, make] of [['A', reelA], ['B', reelB], ['C', reelC], ['D', reelD], ['T1', reelT1], ['L1', reelL1], ['T2', reelT2], ['T3', reelT3], ['E', reelE], ['TR', reelTour]]) {
+  for (const [id, make] of [['A', reelA], ['B', reelB], ['C', reelC], ['D', reelD], ['T1', reelT1], ['L1', reelL1], ['T2', reelT2], ['T3', reelT3], ['E', reelE], ['TR', reelTour], ['F1', reelF1]]) {
     if (ONLY ? ONLY !== id : !['A', 'B', 'C'].includes(id)) continue; // D and the series only on request
     const t0 = Date.now();
     await make({ tmp, page, R, right, cardOf });

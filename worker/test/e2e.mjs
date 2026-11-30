@@ -643,6 +643,23 @@ try {
   ok((await cashNow()) === cash1 + 1500, 'moving into a held plot pays the city $1,500 too');
   try { validateCityData(data); ok(true, 'city still valid with holds and builds'); } catch (e) { ok(false, 'city still valid with holds and builds', String(e)); }
 
+  console.log('\nFollower goal ("N followers = a castle")');
+  j = await (await admin('/admin/goal', { kind: 'castle', target: FOLLOWERS + 2 })).json();
+  ok(j.goal?.target === FOLLOWERS + 2 && j.goal?.from === FOLLOWERS && !j.goal.done, "a goal starts from today's follower count", j);
+  t = await (await fetch(`${BASE}/api/city/town.json`)).json();
+  ok(t.cityCash?.goal?.kind === 'castle' && t.cityCash.goal.price === 50000 && !t.cityCash.goal.done, 'town.json shows the goal and its price', t.cityCash?.goal);
+  const cashG = await cashNow(), castles = () => t.builds.filter((x) => x.kind === 'castle').length, castles0 = castles();
+  FOLLOWERS += 1;
+  await runSchedules();
+  t = await (await fetch(`${BASE}/api/city/town.json`)).json();
+  ok(!t.cityCash.goal.done && castles() === castles0, 'one follower short: nothing built yet');
+  FOLLOWERS += 2;
+  await runSchedules();
+  await runSchedules();
+  t = await (await fetch(`${BASE}/api/city/town.json`)).json();
+  ok(t.cityCash.goal.done?.followers === FOLLOWERS && castles() === castles0 + 1 && t.builds.find((x) => x.id === t.cityCash.goal.done.buildId)?.kind === 'castle', 'reaching the goal builds it the same hour, once', { goal: t.cityCash.goal, castles: castles() });
+  ok((await cashNow()) === cashG + 3 * 1500 - 50000, 'the goal build is paid from city cash (after the new followers paid in)', { before: cashG, after: await cashNow() });
+
   const st = await (await admin('/admin/stats')).json();
   console.log(`\nfinal: ${st.residents} residents, processed comments ${JSON.stringify(st.processedComments)}, stripe ${JSON.stringify(st.stripeEvents)}`);
 } catch (err) {

@@ -253,6 +253,19 @@ export function createTownPanel(): TownPanel {
       el('p', { class: 'kb-budget-cash' }, money(cc.cash)),
       el('p', { class: 'kb-town-note' }, `The city earns ${money(cc.income.follower)} for every new follower and ${money(cc.income.moveIn)} for every move-in. Houses stay free: each one is worth ${money(cc.prices.house)}, on the city.`),
     ];
+    // the follower goal: "247 followers = a ferris wheel"
+    const fg = cc.goal;
+    if (fg && BUILD_BY_KIND[fg.kind]) {
+      const b = BUILD_BY_KIND[fg.kind]!, have = Math.min(cc.followers ?? fg.from, fg.target);
+      const list = el('ul', { class: 'kb-poll-options' });
+      const li = el('li', { class: 'kb-poll-option' });
+      li.append(el('span', { class: 'kb-poll-label' }, `${b.emoji} ${b.label}`), el('span', { class: 'kb-poll-count' }, fg.done ? 'built! 🎉' : `${(cc.followers ?? fg.from).toLocaleString()} / ${fg.target.toLocaleString()} followers`));
+      const bar = el('span', { class: 'kb-poll-bar', 'aria-hidden': 'true' });
+      bar.style.setProperty('--w', `${fg.done ? 100 : Math.max(0, Math.min(100, ((have - fg.from) / Math.max(1, fg.target - fg.from)) * 100))}%`);
+      li.append(bar);
+      list.append(li);
+      kids.push(el('h4', { class: 'kb-town-sub' }, fg.done ? 'Follower goal reached' : `Follower goal: ${fg.target.toLocaleString()} followers`), list);
+    }
     // what it's saving up for: the most-liked request, else the first paid home in the queue
     const top = cc.waitlist.builds.find((b) => BUILD_BY_KIND[b.kind]);
     const goal = top ? { label: `${BUILD_BY_KIND[top.kind]!.emoji} ${BUILD_BY_KIND[top.kind]!.label}`, price: top.price } : cc.waitlist.homes[0] ? { label: `${cc.waitlist.homes[0].kind === 'villa' ? 'Villa' : 'Skyscraper'} for @${cc.waitlist.homes[0].handle}`, price: cc.waitlist.homes[0].price } : null;

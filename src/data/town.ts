@@ -88,6 +88,8 @@ export interface TownCash {
   /** the city account's follower count at the last check, if known */
   followers: number | null;
   income: { follower: number; moveIn: number };
+  /** the public follower goal: at `target` followers the city builds `kind` */
+  goal?: null | { kind: string; target: number; from: number; price: number; done?: { at: string; buildId: number; followers: number } };
   prices: { house: number; tiers: number[]; villa: number; skyscraper: number };
   recent: { at: string; kind: string; amount: number; handle: string | null; note: string | null }[];
   waitlist: {

@@ -12,6 +12,7 @@
 //   POST /admin/builds  { run?, remove? }                list builds; run today's builds now; hide one
 //   POST /admin/ig      { method, path, params } | { check } | { whoami } relay the daily Reel's Instagram calls
 //   GET  /admin/cash | POST /admin/cash { amount, note }  city cash balance and ledger; add or remove money
+//   GET  /admin/goal | POST /admin/goal { kind, target } | { clear }   the public follower goal (a build at N followers)
 //   GET  /admin/cast | POST /admin/cast { handle, remove? }   who may appear in videos (CAST ME)
 //   GET  /admin/stats
 import { shardOf } from '../../shared/residents-format.mjs';
@@ -23,7 +24,7 @@ import { buildsAdmin } from './builds';
 import { putMedia } from './media';
 import { townAdmin } from './town';
 import { castAdmin } from './cast';
-import { cashAdmin } from './cash';
+import { cashAdmin, goalAdmin } from './cash';
 import { lifeAdmin } from './life';
 import { simAdmin } from './sim';
 import { politicsAdmin } from './politics';
@@ -41,6 +42,7 @@ export async function handleAdmin(req: Request, env: Env, path: string): Promise
   if (req.method === 'GET' && path === '/admin/announcements') return (await politicsAdmin(env, req, path, null))!;
   if (req.method === 'GET' && path === '/admin/cast') return castAdmin(env, req, null);
   if (req.method === 'GET' && path === '/admin/cash') return cashAdmin(env, req, null);
+  if (req.method === 'GET' && path === '/admin/goal') return goalAdmin(env, req, null);
   if (req.method === 'PUT' && path.startsWith('/admin/media/')) return putMedia(req, env, path);
   if (req.method !== 'POST') return json({ error: 'not found' }, 404);
   let body: any;
@@ -118,6 +120,8 @@ export async function handleAdmin(req: Request, env: Env, path: string): Promise
       return json(await repliesAdmin(env, body));
     case '/admin/reply':
       return json(body?.queue ? await queueReply(env, body) : await handReply(env, body));
+    case '/admin/goal':
+      return goalAdmin(env, req, body);
     case '/admin/builds':
       return json(await buildsAdmin(env, body));
     case '/admin/ig':
