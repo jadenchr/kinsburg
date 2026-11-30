@@ -58,8 +58,10 @@ if (caption.length > 2200) fail(`caption is ${caption.length} characters (Instag
 if ((caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) fail('caption has more than 30 hashtags');
 
 // ── helpers ──────────────────────────────────────────────────────────────────
+// hosted under the day's name (reel-YYYY-MM-DD[-slot].mp4/.jpg): the only names the Worker's media
+// store accepts, whatever the recorded file is called (episodes are reels/episodes/day-NN/…)
 async function upload(file) {
-  const name = basename(file);
+  const name = `${STEM}${file.endsWith('.mp4') ? '.mp4' : '.jpg'}`;
   const url = `${BASE}/admin/media/${name}`;
   const body = readFileSync(file);
   const res = await fetch(url, { method: 'PUT', headers: { authorization: `Bearer ${ADMIN_TOKEN}`, 'content-type': 'application/octet-stream' }, body });
@@ -101,8 +103,8 @@ const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 // ── dry run ──────────────────────────────────────────────────────────────────
 if (!PUBLISH) {
   log('DRY RUN: nothing will be uploaded or posted. Add --publish to do it for real.');
-  log('video   ', videoUrl ?? `${videoFile} → PUT ${BASE || '<KINSBURG_URL>'}/admin/media/${basename(videoFile)}`);
-  log('cover   ', coverUrl ?? (existsSync(coverFile) ? `${coverFile} → PUT ${BASE || '<KINSBURG_URL>'}/admin/media/${basename(coverFile)}` : '(none)'));
+  log('video   ', videoUrl ?? `${videoFile} → PUT ${BASE || '<KINSBURG_URL>'}/admin/media/${STEM}.mp4`);
+  log('cover   ', coverUrl ?? (existsSync(coverFile) ? `${coverFile} → PUT ${BASE || '<KINSBURG_URL>'}/admin/media/${STEM}.jpg` : '(none)'));
   log('via     ', DIRECT ? `straight to ${IG_BASE}` : `the Worker (${BASE || '<KINSBURG_URL>'}/admin/ig), which holds the Instagram token`);
   log('step 1  ', `POST ${IG_BASE}/${IG_USER_ID ?? '<IG_USER_ID>'}/media  media_type=REELS share_to_feed=true video_url=… cover_url=… caption=(${caption.length} chars)`);
   log('step 2  ', `GET  ${IG_BASE}/<container>?fields=status_code  every ${POLL_SECONDS}s until FINISHED (max ${POLL_LIMIT_SECONDS}s)`);
