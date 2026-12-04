@@ -586,6 +586,7 @@ export async function replyToMissed(env: Env, comments: IgComment[], client: IgC
       if (isCommentBlock(err) && (await commentRefused(env, row.comment_id, err)) === 'paused') break;
     }
   }
+  if (out.replied) await replyOk(env);
   if (out.replied + out.errors) await noteReplies(env, out.replied + out.errors); // failed attempts count toward the pace too
   // the rest wait in the reply queue, which the cron sends every minute at the reply pace
   if (queueRest && !dryRun) {
@@ -685,6 +686,9 @@ export async function noteReplies(env: Env, n: number) {
   await env.DB.batch(stmts);
 }
 
+/** A reply went through: Instagram is taking comments (see commentRefused). */
+const replyOk = (env: Env) => metaSet(env, 'reply_ok_at', String(Date.now())).run();
+
 export async function pauseReplies(env: Env, err: unknown) {
   const s = await replyStatus(env);
   const hours = s.lastPauseHours ? Math.min(PAUSE_MAX_HOURS, s.lastPauseHours * 2) : PAUSE_FIRST_HOURS;
@@ -717,6 +721,7 @@ export async function handReply(env: Env, body: any) {
   try {
     const r = await new IgClient(env.IG_API_BASE, token).post(`${commentId}/replies`, { message });
     await noteReplies(env, 1);
+    await replyOk(env);
     await env.DB.prepare('UPDATE processed_comments SET replied = 1 WHERE comment_id = ?1').bind(commentId).run();
     return { ok: true, id: r?.id ?? null };
   } catch (err) {
@@ -795,6 +800,7 @@ export async function flushReplyQueue(env: Env) {
       await env.DB.prepare(`UPDATE reply_queue SET status = 'failed', detail = ?2 WHERE comment_id = ?1`).bind(r.comment_id, String(err).slice(0, 300)).run();
     }
   }
+  if (sent) await replyOk(env);
   if (sent + refusedHere) await noteReplies(env, sent + refusedHere);
   return { sent, refused: refusedHere };
 }
@@ -821,12 +827,25 @@ export async function commentRefused(env: Env, commentId: string, err: unknown):
     db.prepare('UPDATE processed_comments SET replied = 0 WHERE comment_id = ?1 AND replied = -1').bind(id),
   ];
   const setLast = (v: string) => db.prepare(`INSERT INTO meta (key, value) VALUES ('reply_refused_last', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(v);
+  // A comment refused before, with other replies getting through since, is the comment, not the
+  // account: give up on it for good and leave it out of the block check.
+  const refusedKey = `refused_${commentId}`;
+  const m = await metaGet(env, [refusedKey, 'reply_ok_at']);
+  if (m[refusedKey] && Number(m.reply_ok_at ?? 0) > Number(m[refusedKey])) {
+    await db.batch([...mark(commentId), eventStmt(env, 'reply_refused', null, { comment: commentId, verdict: 'refused again while other replies went through: given up on this comment' })]);
+    log('reply_refused_give_up', { comment: commentId });
+    return 'skipped';
+  }
+  const remember = db.prepare(`INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(refusedKey, String(Date.now()));
+  // Both comments of a "block" go to the back of the queue, so the same two can never stall the
+  // front of it again: after the pause, fresh comments are tried first.
+  const toBack = (id: string) => db.prepare(`UPDATE reply_queue SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE comment_id = ?1 AND status = 'queued'`).bind(id);
   if (prevId && prevId !== commentId && Date.now() - Number(prevAt) < 3 * 3600_000) {
-    await db.batch([...unmark(prevId), setLast(''), eventStmt(env, 'reply_refused', null, { comment: commentId, also: prevId, verdict: 'account block' })]);
+    await db.batch([...unmark(prevId), toBack(prevId), toBack(commentId), remember, setLast(''), eventStmt(env, 'reply_refused', null, { comment: commentId, also: prevId, verdict: 'account block' })]);
     await pauseReplies(env, err);
     return 'paused';
   }
-  await db.batch([...mark(commentId), setLast(`${commentId}|${Date.now()}`), eventStmt(env, 'reply_refused', null, { comment: commentId, verdict: 'skipped this comment' })]);
+  await db.batch([...mark(commentId), remember, setLast(`${commentId}|${Date.now()}`), eventStmt(env, 'reply_refused', null, { comment: commentId, verdict: 'skipped this comment' })]);
   log('reply_refused_skip', { comment: commentId });
   return 'skipped';
 }
