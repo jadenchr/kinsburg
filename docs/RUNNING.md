@@ -195,11 +195,13 @@ Every comment a resident leaves on our posts counts. At 3 comments the house get
 
 ## Comment replies
 
-Replies are on (`IG_REPLY_ENABLED` in wrangler.jsonc). Every minute the Worker sends queued replies (see "Reply queue" below): at most 2 a minute, a few seconds apart, and at most 150 a day. Every 10 minutes it also scans the comments: it welcomes new residents, queues welcomes for anyone still waiting, and queues a template reply for every other comment. Instagram has blocked the account after about 57 replies in one day before; if blocks keep coming back, lower `IG_REPLY_MAX_PER_DAY`.
+Replies are on (`IG_REPLY_ENABLED` in wrangler.jsonc). Every minute the Worker checks the reply queue (see "Reply queue" below) and sends at most 1 reply every 5 minutes, 40 a day. Faster got the account blocked from commenting: 27 replies in 27 minutes did it on 1 Dec, and about 57 in a day before that. Every 10 minutes it also scans the comments: it welcomes new residents, queues welcomes for anyone still waiting, and queues a template reply for every other comment.
 
 **Every other comment gets a template reply too** (`IG_CHAT_REPLIES`, wording in shared/chat-replies.mjs). The reply fits what the comment asked and what actually happened: a build request ("on the build list, likes decide"), a villa or skyscraper (the home number when they got one, "you are in line" when not), a job or pet, RESPOND, "where is my house", "I see me", a tagged friend (invite them to MOVE IN), a question, a compliment, or a plain hello (MOVE IN for newcomers). About 60 templates, two lines each, no links, dealt from a shuffled deck per kind. At most one template reply per person every 6 hours. Election comments (VOTE, RUN FOR MAYOR), spam and insults get none: they show in the reply queue as `skipped` with the reason.
 
 **One comment that won't take a reply is skipped, not a reason to stop.** Instagram answers "comment not added" both when the whole account is blocked and when a single comment can't take replies (the commenter restricted @kinsburgtown, hid the comment, or limits replies). Kinsburg skips that one comment and carries on; only when a second, different comment is refused within 3 hours does it treat it as a real block (both go back in line).
+
+Both comments of a block go to the back of the queue, so the same two can't stall it again, and a comment refused again while other replies go through is given up on.
 
 If Instagram blocks commenting anyway, Kinsburg stops trying: replies pause for 6 hours, then 12, 24 and up to 48 if it happens again, and continue on their own afterwards. Retrying into a block only makes it longer.
 
@@ -231,7 +233,7 @@ curl -s -X POST https://kinsburg.com/admin/reply -H "Authorization: Bearer YOUR_
 
 ### Reply queue
 
-Add `"queue": true` to a hand-picked reply and it waits in a queue instead of going out now. The Worker sends queued replies oldest first every minute, at most 2 a minute and 150 a day, and never while Instagram is blocking comments, so nothing is lost during a block.
+Add `"queue": true` to a hand-picked reply and it waits in a queue instead of going out now. The Worker sends queued replies oldest first, at most 1 every 5 minutes and 40 a day, and never while Instagram is blocking comments, so nothing is lost during a block.
 
 ```bash
 curl -s -X POST https://kinsburg.com/admin/reply -H "Authorization: Bearer YOUR_ADMIN_TOKEN" -H "content-type: application/json" -d '{"commentId":"17900000000000000","message":"Your villa is built 🏝️","queue":true}'
