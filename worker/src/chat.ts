@@ -29,6 +29,9 @@ export async function queueChatReplies(env: Env, comments: IgComment[]) {
     const r = await db.prepare(`SELECT comment_id FROM reply_queue WHERE comment_id IN (${part.map(() => '?').join(',')})`).bind(...part).all<{ comment_id: string }>();
     for (const x of r.results) done.add(x.comment_id);
   }
+  // fill in when each already-queued comment was posted (rows queued before comment_at existed)
+  const dated = fresh.filter((c) => done.has(c.id) && c.at);
+  if (dated.length) await db.batch(dated.map((c) => db.prepare(`UPDATE reply_queue SET comment_at = ?2 WHERE comment_id = ?1 AND comment_at IS NULL`).bind(c.id, c.at!)));
   const todo = fresh.filter((c) => !done.has(c.id)).map((c) => ({ c, k: chatKind(c.text, env.CITY_ACCOUNT), handle: checkHandle(c.username) }));
   if (!todo.length) return out;
 
@@ -50,9 +53,9 @@ export async function queueChatReplies(env: Env, comments: IgComment[]) {
 
   const max = intVar(env.IG_CHAT_MAX_PER_SCAN, 60);
   const stmts: D1PreparedStatement[] = [];
-  const row = (id: string, handle: string, message: string, status: string, detail: string | null) =>
-    db.prepare(`INSERT INTO reply_queue (comment_id, handle, message, status, detail) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(comment_id) DO NOTHING`)
-      .bind(id, handle, message, status, detail);
+  const row = (id: string, handle: string, message: string, status: string, detail: string | null, at?: string) =>
+    db.prepare(`INSERT INTO reply_queue (comment_id, handle, message, status, detail, comment_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(comment_id) DO NOTHING`)
+      .bind(id, handle, message, status, detail, at ?? null);
   for (const { c, k, handle: { handle, bad } } of todo) {
     let skip: string | null = 'skip' in k ? k.skip : bad ? 'bad handle' : recent.has(handle) ? `already answered @${handle} in the last ${PER_PERSON_HOURS} h` : null;
     if (!skip && out.queued >= max) break; // the rest wait for the next scan
@@ -60,11 +63,11 @@ export async function queueChatReplies(env: Env, comments: IgComment[]) {
     if (!skip && !text) skip = 'no template fits';
     if (skip) {
       if (skip === 'move in') continue; // welcomes handle these (processed_comments)
-      stmts.push(row(c.id, handle, c.text.slice(0, 200), 'skipped', skip));
+      stmts.push(row(c.id, handle, c.text.slice(0, 200), 'skipped', skip, c.at));
       out.skipped++;
       continue;
     }
-    stmts.push(row(c.id, handle, text!, 'queued', 'auto'));
+    stmts.push(row(c.id, handle, text!, 'queued', 'auto', c.at));
     recent.add(handle);
     out.queued++;
   }

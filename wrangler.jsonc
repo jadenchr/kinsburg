@@ -52,11 +52,11 @@
     "IG_API_BASE": "https://graph.facebook.com/v27.0",
     "META_APP_ID": "2198331804450174",
     "IG_MEDIA_LIMIT": "6", // each scan: the 6 newest posts + 6 older ones in rotation, so every Reel is covered
-    "IG_REPLY_ENABLED": "true", // welcome replies, paced: they share the 1-per-5-min / 40-a-day allowance with queued replies and pause during blocks
+    "IG_REPLY_ENABLED": "true", // welcome replies, paced: they share the 1-per-5-min / 25-a-day allowance with queued replies and pause during blocks
     "IG_CALLS_ENABLED": "true", // announce calls for help and elections under the latest post
     "IG_REPLY_MAX_PER_RUN": "1", // replies per window (below): 1 every 5 minutes
     "IG_REPLY_WINDOW_SECONDS": "300",
-    "IG_REPLY_MAX_PER_DAY": "40", // 2 a minute (27 in 27 min) and ~57 a day both got the account blocked from commenting
+    "IG_REPLY_MAX_PER_DAY": "25", // Instagram takes ~25-30 replies, then refuses everything for hours; 2 a minute got the account blocked
     "IG_SCAN_EVERY_MINUTES": "10", // the comment scan; replies are flushed every minute
     "IG_CHAT_REPLIES": "true", // template replies to every other comment (questions, requests, compliments); elections, spam and insults get none
     // Turn these on only after Meta grants Advanced Access (App Review):

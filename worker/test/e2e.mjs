@@ -252,11 +252,12 @@ try {
   r = await admin('/admin/reply', { commentId: 'abc', message: 'hi', queue: true });
   ok(!!(await r.json()).error, 'a queued reply needs a real comment id');
   for (const [id, msg] of [['9990000', 'This commenter refuses replies'], ['9990001', 'Your villa is built 🏝️'], ['9990002', 'Your skyscraper is up 🏙️'], ['9990003', 'Third in line'], ['9990004', 'Fourth in line']]) {
-    j = await (await admin('/admin/reply', { commentId: id, message: msg, handle: 'someone', queue: true })).json();
+    // posted a minute apart, 9990000 the newest: newest first is the send order
+    j = await (await admin('/admin/reply', { commentId: id, message: msg, handle: 'someone', queue: true, commentAt: new Date(Date.parse('2026-12-01T12:00:00Z') - Number(id.slice(-1)) * 60000).toISOString() })).json();
   }
   ok(j.queued === true && j.waiting === 5, 'replies wait in the queue', j);
   j = await (await admin('/admin/reply-queue/flush', {})).json();
-  ok(j.sent === 3 && j.refused === 1 && queuedSent.map((x) => x.comment).join() === '9990001,9990002,9990003' && queuedSent[0].message === 'Your villa is built 🏝️', 'a flush tries the oldest, up to the pace (4 per window in tests; the refused one counts)', { j, queuedSent });
+  ok(j.sent === 3 && j.refused === 1 && queuedSent.map((x) => x.comment).join() === '9990001,9990002,9990003' && queuedSent[0].message === 'Your villa is built 🏝️', 'a flush tries the newest comments, up to the pace (4 per window in tests; the refused one counts)', { j, queuedSent });
   let qs0 = await (await admin('/admin/reply-queue')).json();
   ok(refusedOne.length === 1 && qs0.replies.find((x) => x.comment_id === '9990000')?.status === 'failed' && !qs0.pace.pausedUntil, 'one comment that refuses replies is skipped (no pause, nothing held up)', { refusedOne, pace: qs0.pace });
   let qs = await (await admin('/admin/reply-queue')).json();
@@ -296,7 +297,7 @@ try {
   ok(replyHits.length === 3 && (await r.json()).missed.replied === 0, 'the admin catch-up also respects the pause', replyHits.length);
   r = await admin('/admin/reply', { commentId: '1234567', message: 'Welcome!' });
   ok(/paused/.test((await r.json()).error ?? '') && replyHits.length === 3, 'a hand-picked reply also waits out the pause');
-  ok(queuedSent.length === 5 && queuedSent[4].comment === '9990005', 'the check sends queued replies first, before welcomes', queuedSent.map((x) => x.comment));
+  ok(queuedSent.length === 5 && queuedSent.slice(3).map((x) => x.comment).join() === '9990005,9990004', 'the check sends queued replies first, before welcomes, newest first', queuedSent.map((x) => x.comment));
   await admin('/admin/reply', { commentId: '9990007', message: 'During the block', queue: true });
   await new Promise((res) => setTimeout(res, 1100));
   j = await (await admin('/admin/reply-queue/flush', {})).json();

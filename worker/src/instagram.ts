@@ -28,6 +28,8 @@ export interface IgComment {
   likes?: number;
   /** The city account already replied under this comment (from the comment's `replies` field). */
   repliedByUs?: boolean;
+  /** When the comment was posted (ISO), from the comment scan. */
+  at?: string;
 }
 
 /** Free plan: 50 external subrequests per invocation. Keep IG calls well under it. */
@@ -313,7 +315,7 @@ export async function pollComments(env: Env) {
         const res = await ig.get(`${m.id}/comments`, params);
         for (const c of Array.isArray(res?.data) ? res.data : []) {
           if (c && typeof c.id === 'string' && typeof c.username === 'string') {
-            comments.push({ id: c.id, text: String(c.text ?? ''), username: c.username, mediaId: m.id, likes: Number(c.like_count ?? 0), repliedByUs: repliedByCity(env, c) });
+            comments.push({ id: c.id, text: String(c.text ?? ''), username: c.username, mediaId: m.id, likes: Number(c.like_count ?? 0), repliedByUs: repliedByCity(env, c), at: typeof c.timestamp === 'string' ? c.timestamp : undefined });
           }
         }
         after = res?.paging?.next ? res?.paging?.cursors?.after : undefined;
@@ -564,6 +566,7 @@ export async function replyToMissed(env: Env, comments: IgComment[], client: IgC
   if (env.IG_REPLY_ENABLED !== 'true' || (budget <= 0 && !queueRest)) return out;
   const own = env.CITY_ACCOUNT.toLowerCase();
   const moveIns = comments.filter((c) => c.username.toLowerCase() !== own && !c.repliedByUs && matchesMoveIn(c.text));
+  const atById = new Map(moveIns.map((c) => [c.id, c.at]));
   if (!moveIns.length) return out;
   const ids = moveIns.map((c) => c.id).slice(0, 90);
   const rows = (await env.DB.prepare(
@@ -592,8 +595,8 @@ export async function replyToMissed(env: Env, comments: IgComment[], client: IgC
   if (queueRest && !dryRun) {
     for (const row of rows.slice(Math.max(0, budget))) {
       const text = await replyText(env, row.handle, row.number ?? undefined, row.result === 'exists', row.job ?? undefined);
-      await env.DB.prepare(`INSERT INTO reply_queue (comment_id, handle, message) VALUES (?1, ?2, ?3) ON CONFLICT(comment_id) DO NOTHING`)
-        .bind(row.comment_id, row.handle, text).run();
+      await env.DB.prepare(`INSERT INTO reply_queue (comment_id, handle, message, comment_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(comment_id) DO NOTHING`)
+        .bind(row.comment_id, row.handle, text, atById.get(row.comment_id) ?? null).run();
       out.queued++;
     }
   }
@@ -748,10 +751,12 @@ export async function queueReply(env: Env, body: any) {
     const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM reply_queue WHERE comment_id = ?1 OR comment_id LIKE ?1 || '~%'`).bind(commentId).first<{ n: number }>();
     key = `${commentId}~${n?.n ?? 0}`;
   }
+  // commentAt (optional ISO time the comment was posted) places it in the newest-first order
+  const at = typeof body?.commentAt === 'string' && !Number.isNaN(Date.parse(body.commentAt)) ? new Date(body.commentAt).toISOString().slice(0, 19) + 'Z' : null;
   await env.DB.prepare(
-    `INSERT INTO reply_queue (comment_id, handle, message) VALUES (?1, ?2, ?3)
+    `INSERT INTO reply_queue (comment_id, handle, message, comment_at) VALUES (?1, ?2, ?3, ?4)
      ON CONFLICT(comment_id) DO UPDATE SET message = excluded.message, handle = excluded.handle WHERE reply_queue.status = 'queued'`,
-  ).bind(key, body?.handle ? String(body.handle).slice(0, 40) : null, message).run();
+  ).bind(key, body?.handle ? String(body.handle).slice(0, 40) : null, message, at).run();
   const waiting = await env.DB.prepare(`SELECT COUNT(*) AS n FROM reply_queue WHERE status = 'queued'`).first<{ n: number }>();
   return { queued: true, waiting: waiting?.n ?? 0, pace: await replyStatus(env) };
 }
@@ -775,7 +780,8 @@ export async function flushReplyQueue(env: Env) {
   if (allowance < 1) return { sent: 0, reason: 'pacing' };
   const token = await getToken(env);
   if (!token) return { sent: 0, reason: 'not connected' };
-  const next = (await env.DB.prepare(`SELECT comment_id, message FROM reply_queue WHERE status = 'queued' ORDER BY created_at, comment_id LIMIT ?1`)
+  // newest comments first (a reply to a fresh comment gets seen); ones refused during a block last
+  const next = (await env.DB.prepare(`SELECT comment_id, message FROM reply_queue WHERE status = 'queued' ORDER BY bumped, COALESCE(comment_at, created_at) DESC, comment_id LIMIT ?1`)
     .bind(allowance).all<{ comment_id: string; message: string }>()).results;
   const ig = new IgClient(env.IG_API_BASE, token);
   let sent = 0, refusedHere = 0;
@@ -837,9 +843,9 @@ export async function commentRefused(env: Env, commentId: string, err: unknown):
     return 'skipped';
   }
   const remember = db.prepare(`INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(refusedKey, String(Date.now()));
-  // Both comments of a "block" go to the back of the queue, so the same two can never stall the
-  // front of it again: after the pause, fresh comments are tried first.
-  const toBack = (id: string) => db.prepare(`UPDATE reply_queue SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE comment_id = ?1 AND status = 'queued'`).bind(id);
+  // Both comments of a "block" go behind the others in the queue, so the same two can never stall
+  // the front of it again: after the pause, other comments are tried first.
+  const toBack = (id: string) => db.prepare(`UPDATE reply_queue SET bumped = bumped + 1 WHERE comment_id = ?1 AND status = 'queued'`).bind(id);
   // A block is two different comments refused back to back: no reply went through in between.
   // Two refusals hours apart with replies flowing between them are just two comments that can't
   // take a reply.
