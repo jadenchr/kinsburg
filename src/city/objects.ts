@@ -8,7 +8,7 @@ import {
 import type { Look } from './ground';
 import type { Obj } from './model';
 import { drawBuild, drawHoldSign, drawSecret } from './builds';
-import { drawLights, drawTree, setSnowSky, snowFace, snowMat, snowTop, xmasOn } from './xmas';
+import { isTreeHidden, drawLights, drawTree, setSnowSky, snowFace, snowMat, snowTop, xmasOn } from './xmas';
 import { drawFireStation, drawHospital, drawPet, drawPoliceStation, drawSchool, drawStationLights, drawVet, hipRoof, windowRow } from './services';
 
 const TAU = Math.PI * 2;
@@ -24,7 +24,7 @@ export function drawEntry(ctx: CanvasRenderingContext2D, o: Obj, look: Look, det
   setSnowSky(sky);
   switch (o.kind) {
     case 'xmastree':
-      drawTree(ctx, o, sky, detail, projFor(o));
+      if (!isTreeHidden()) drawTree(ctx, o, sky, detail, projFor(o));
       return;
     case 'house': {
       const p = projFor(o);

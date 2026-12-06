@@ -37,7 +37,7 @@ const FOLDER = {
   A: 'launch/launch-01-yours-is-still-dark', B: 'launch/launch-02-comment-two-words', C: 'launch/launch-03-the-city-picks-your-job',
   D: 'launch/launch-04-house-number-4-is-empty', T1: 'in-this-town/in-this-town-01-rules-of-kinsburg', L1: 'live/live-01-lets-build-this-city',
   T2: 'in-this-town/in-this-town-02-six-seven', T3: 'in-this-town/in-this-town-03-the-update',
-  F1: 'follow/follow-01-1500-a-follow',
+  F1: 'follow/follow-01-1500-a-follow', X1: 'christmas/christmas-01-santas-list', X2: 'christmas/christmas-02-santas-list-part-2', X3: 'christmas/christmas-03-who-stole-the-tree',
   // TR (city tours) picks its own folder: tour/city-tour-NN
   // E (daily episodes) picks its own folder: episodes/episode-NN
 };
@@ -186,6 +186,15 @@ const CSS = `
 .ep-tag div{background:${C.white};color:${C.ink};border:5px solid ${C.ink};border-radius:16px;padding:10px 26px;font-size:46px;font-weight:900;text-transform:uppercase}
 .ep-minus{position:absolute;left:0;right:0;top:700px;text-align:center;font-size:110px;font-weight:900;color:#e2574a;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 30px rgba(11,20,48,.5)}
 .f-plus{position:absolute;left:0;right:0;top:760px;text-align:center;font-size:120px;font-weight:900;color:#7fd38a;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 30px rgba(11,20,48,.5)}
+.x-list{width:860px;background:#f7efdc;color:#2b2118;border-radius:26px;padding:30px 44px 34px;box-shadow:0 18px 50px rgba(0,0,0,.45);transform:rotate(-1.5deg)}
+.x-list h3{font-size:60px;font-weight:900;text-align:center;color:#c8352b;letter-spacing:-.01em;margin-bottom:14px}
+.x-row{display:flex;align-items:center;gap:20px;font-size:42px;font-weight:800;padding:13px 0;border-bottom:3px dashed rgba(43,33,24,.16);white-space:nowrap}
+.x-row:last-child{border-bottom:0}.x-row span{color:#9a7b3c;min-width:118px}.x-row div{flex:1;overflow:hidden;text-overflow:ellipsis}
+.x-row em{font-style:normal;font-weight:900;color:#3f9a5d;font-size:46px}.x-row.no{color:#c8352b}.x-row.no span,.x-row.no em{color:#c8352b}
+.x-list.long{padding:24px 40px 26px}.x-list.long h3{font-size:50px;margin-bottom:6px}.x-list.long .x-row{font-size:33px;padding:5px 0;border-bottom-width:2px}.x-list.long .x-row span{min-width:96px}.x-list.long .x-row em{font-size:34px}
+.x-big{font-size:190px;font-weight:900;color:#fff;text-align:center;line-height:1;letter-spacing:-.03em;text-shadow:0 5px 0 rgba(11,20,48,.5),0 12px 40px rgba(11,20,48,.6)}.x-big s{opacity:.55;text-decoration-thickness:12px}.x-big b{color:#ffc95c}
+.x-days{background:rgba(11,20,48,.88);border:4px solid #ffc95c;border-radius:40px;padding:26px 90px 30px;color:#fff;text-align:center}
+.x-days b{display:block;font-size:260px;line-height:.95;font-weight:900;color:#ffc95c;letter-spacing:-.03em}.x-days span{font-size:46px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .tr-shade{position:absolute;left:0;right:0;top:0;height:760px;background:linear-gradient(rgba(8,14,34,.62),rgba(8,14,34,.38) 55%,rgba(8,14,34,0))}
 .tr-top{position:absolute;left:64px;right:64px;top:250px;text-align:center;color:${C.white};text-shadow:0 3px 0 rgba(11,20,48,.45),0 8px 28px rgba(11,20,48,.55)}
 .tr-kick{font-size:27px;font-weight:800;letter-spacing:.34em;text-transform:uppercase;color:${C.gold}}
@@ -372,9 +381,9 @@ async function finish(tmp, id, { shots, overlays, voice, duration, caption, cove
 // crop from the middle (1080×1440, y 240–1680), about 130 pt wide on a phone. So everything that
 // matters sits in y 380–1540, and the hook is a giant number that still reads at tile size.
 const THUMB = { top: 380, bottom: 1540 };
-async function thumbStill(page, tmp, id, { target, zoom, y, rings = [], hour = 22, actors = [], labels = [] }) {
+async function thumbStill(page, tmp, id, { target, zoom, y, rings = [], hour = 22, actors = [], labels = [], sleigh, noTree, clues }) {
   const missing = await page.evaluate((s) => window.kinsburgReel.setScript(s), {
-    duration: 1, keys: [{ t: 0, target, zoom, y }, { t: 1, target, zoom, y }], hours: [{ t: 0, h: hour }], rings: rings.map((r) => ({ id: r, from: 0 })), actors, labels,
+    duration: 1, keys: [{ t: 0, target, zoom, y }, { t: 1, target, zoom, y }], hours: [{ t: 0, h: hour }], rings: rings.map((r) => ({ id: r, from: 0 })), actors, labels, sleigh, noTree, clues, newcomerTags: false,
   });
   if (missing.length) throw new Error(`thumbnail: not found: ${missing.join(', ')}`);
   const url = await page.evaluate(() => window.kinsburgReel.captureFrame(0.5, 'image/jpeg', 0.95));
@@ -1336,6 +1345,339 @@ async function reelF1({ tmp, page, R }) {
   return { followers, goal, need, house };
 }
 
+// ── Christmas Reel #1: "Santa's got 164 stops in this city. You're not on his list." ──
+// The promise in it is kept by worker/src/gifts.ts: everyone who lives here on 25 December gets 150 town
+// coins (a fox's price). Every number is live. Voice only: a song is added in the Instagram app.
+//   npm run reel:launch -- --only X1 --url https://kinsburg.com        (--stills <dir> for a quick look)
+async function reelX1({ tmp, page, R }) {
+  const people = R.filter((r) => r.id !== 'kinsburgtown' && !r.id.startsWith('vacant.lot.')), byNum = [...people].sort((a, b) => a.number - b.number);
+  const stops = people.length, lot = R.length + 1, skys = people.filter((r) => r.home === 'skyscraper');
+  const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const days = Math.round((Date.UTC(today.getFullYear(), 11, 25) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
+  if (days < 1) throw new Error('Christmas has been: this Reel counts down to 25 December');
+  const pos = Object.fromEntries(await page.evaluate((ids) => ids.map((id) => [id, window.kinsburgReel.where(id)]), [...R.map((r) => r.id), 'next']));
+  const dist = (a, b) => Math.hypot(pos[a].x - pos[b].x, pos[a].y - pos[b].y);
+  const frame = (ids, { frac = 0.82, min = 0.5, max = 3, y = 0.62 } = {}) => {
+    const ps = ids.map((id) => pos[id]).filter(Boolean), xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return { target: `xy:${((x0 + x1) / 2).toFixed(1)},${((y0 + y1) / 2).toFixed(1)}`, zoom: Math.max(min, Math.min(max, (W * frac) / Math.max(160, x1 - x0), (H * 0.36) / Math.max(120, y1 - y0))), y };
+  };
+  const drift = (f, d, k = 1.07) => [{ t: 0, target: f.target, zoom: f.zoom, y: f.y }, { t: d, target: f.target, zoom: f.zoom * k, y: f.y }];
+  const bunch = (list, r) => list.map((a) => list.filter((b) => dist(a.id, b.id) < r)).sort((a, b) => b.length - a.length)[0] ?? list;
+  const square = 'landmark:townhall', home = { at: JADIE, dx: -36, dy: -18 };
+  const sky = frame(bunch(skys, 420).map((r) => r.id), { frac: 0.7, min: 1.6, max: 2.2, y: 0.76 });
+  const plain = people.filter((r) => !r.home);
+  // a stretch of street, close enough to see each present land
+  const mid = bunch(plain, 260)[0], street = [...plain].sort((x, y) => dist(x.id, mid.id) - dist(y.id, mid.id)).slice(0, 9), streetF = frame(street.map((r) => r.id), { frac: 0.8, min: 2.6, max: 3.4, y: 0.62 });
+  // the neighbours who do get one, none so close that it would land on the empty lot
+  const beside = [...plain].filter((r) => Math.hypot(pos[r.id].x - 15 - pos.next.x, pos[r.id].y + 20 - pos.next.y) > 48).sort((x, y) => dist(x.id, 'next') - dist(y.id, 'next')).slice(0, 5);
+  const jadie = (pose, pet = 'dog') => (d) => ({ keys: [{ t: 0, target: 'actor:jadie', zoom: 13, y: 0.53 }, { t: d, target: 'actor:jadie', zoom: 13.8, y: 0.53 }], actors: [{ id: 'jadie', hat: 'santa', keys: [{ t: 0, ...home, pose, face: 1, pet }, { t: d, ...home, pose, face: 1 }] }] });
+  const wide = frame(R.map((r) => r.id), { frac: 1.35, min: 0.5, max: 1.2, y: 0.64 });
+
+  const sections = [];
+  const S = (key, text, say, build, over, min = 1.6) => sections.push({ key, line: { text, say: say ?? text }, build, over, min });
+  S('hook', `Santa's got ${stops} stops in this city.`, `Santa's got ${sayNumber(stops)} stops in this city.`,
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 1.05, y: 0.66 }, { t: d, target: square, zoom: 1.2, y: 0.66 }], sleigh: [{ from: -1.1, to: d + 1.4, y: 0.33, scale: 1.9 }] }),
+    { head: `Santa’s got <b>${stops}</b> stops` }, 2.2);
+  const rows = [...byNum.slice(0, 3), ...byNum.slice(-2)];
+  S('list', "You're not on his list.", null, (d) => ({ keys: [{ t: 0, target: square, zoom: 1.2, y: 0.66 }, { t: d, target: square, zoom: 1.26, y: 0.66 }], sleigh: [] }),
+    { html: `<div class="tr-mid" style="top:520px"><div class="x-list"><h3>Santa’s list</h3>${rows.map((r, i) => `${i === 3 ? '<div class="x-row"><span></span><div>⋯</div></div>' : ''}<div class="x-row"><span>#${r.number}</span><div>@${esc(r.handle)}</div><em>✓</em></div>`).join('')}<div class="x-row no"><span>#${lot}</span><div>you?</div><em>✗</em></div></div></div>`, dim: true }, 2.0);
+  S('sky', `${skys.length} of them are skyscrapers. No chimney. He's stressed.`, `${cap1(sayNumber(skys.length))} of them are skyscrapers. No chimney. He's stressed.`,
+    (d) => ({ keys: drift(sky, d), sleigh: [{ from: 0.1, to: d + 0.6, y: 0.36, dir: -1, scale: 1.7 }] }), { head: `<b>${skys.length}</b> skyscrapers`, sub: '0 chimneys' });
+  S('coins', 'Every house with its lights on gets *150* coins on the 25th, enough to buy a *fox*.', 'Every house with its lights on gets a hundred and fifty coins on the twenty fifth, enough to buy a fox.',
+    (d) => ({ keys: drift(streetF, d, 1.1), sleigh: [], gifts: street.map((r, i) => ({ id: r.id, size: 17, from: 0.25 + (i / street.length) * Math.max(1, d - 1.6) })) }), { head: '<b>150</b> coins each', sub: 'on 25 December' });
+  S('fox', 'An actual *fox*.', 'An actual fox.', (d) => ({ ...jadie('jump', 'fox')(d), sleigh: [] }), { head: 'A pet <b>fox</b>' });
+  S('lot', `Now look at lot *${lot}*.`, `Now look at lot ${sayNumber(lot)}.`, (d) => ({ keys: [{ t: 0, target: 'next', zoom: 2.0, y: 0.62 }, { t: d, target: 'next', zoom: 2.5, y: 0.62 }], rings: [{ id: 'next', from: 0.2 }], sleigh: [] }), { head: `Lot <b>${lot}</b>` });
+  S('past', "Nobody lives there, so he flies right past it, and honestly it's *awkward*.", "Nobody lives there, so he flies right past it, and honestly, it's awkward.",
+    (d) => ({ keys: [{ t: 0, target: 'next', zoom: 2.5, y: 0.62 }, { t: d, target: 'next', zoom: 2.2, y: 0.62 }], rings: [{ id: 'next', from: 0 }], sleigh: [{ from: 0.5, to: d + 0.2, y: 0.4, scale: 2.0 }], gifts: beside.map((r, i) => ({ id: r.id, size: 17, from: 1.0 + i * 0.35 })) }), { head: 'He flies right past' });
+  S('none', 'No coins. No fox.', null, (d) => ({ keys: [{ t: 0, target: 'next', zoom: 3.1, y: 0.6 }, { t: d, target: 'next', zoom: 3.4, y: 0.6 }], rings: [{ id: 'next', from: 0 }], sleigh: [] }), { head: '0 coins. 0 fox.', sub: 'awkward' });
+  S('days', `You've got *${days}* days.`, `You've got ${sayNumber(days)} days.`, (d) => ({ keys: [{ t: 0, target: square, zoom: 1.5, y: 0.62 }, { t: d, target: square, zoom: 1.6, y: 0.62 }], sleigh: [] }),
+    { html: `<div class="tr-mid" style="top:560px"><div class="x-days"><b>${days}</b><span>days till Santa</span></div></div>` });
+  S('move', "Comment MOVE IN and he'll stop at yours too.", "Comment, move in, and he'll stop at yours too.",
+    (d) => ({ keys: [{ t: 0, target: 'next', zoom: 2.7, y: 0.62 }, { t: d, target: 'next', zoom: 3.1, y: 0.62 }], rings: [{ id: 'next', from: 0 }], labels: [{ id: 'next', num: `#${lot}`, text: '@your_name', from: 0.2, to: d + 1 }], gifts: [{ id: 'next', from: 1.2, dx: 0, dy: 4, size: 20 }], sleigh: [{ from: -0.4, to: 3.4, y: 0.4, dir: -1, scale: 1.8 }] }), { head: 'Comment <b>MOVE IN</b>' }, 3.1);
+  S('follow', "Then *follow*, so you're here when he lands.", "Then follow, so you're here when he lands.", (d) => ({ ...jadie('wave')(d), sleigh: [] }), { head: '<b>Follow</b>', sub: 'so you’re here when he lands' });
+  S('loop', "Because right now, you're not on Santa's list.", null,
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 0.9, y: 0.66 }, { t: d, target: square, zoom: 1.05, y: 0.66 }], rings: people.map((r) => ({ id: r.id, from: 0.1 })), sleigh: [] }), { head: 'You’re not on the list', sub: 'yet 🎅' });
+
+  // ── voice: one narration, each line at its shot's start; a shot lasts about as long as its line ──
+  const raw = await narrate(tmp, 'X1', sections.map((sc) => ({ ...sc.line, gap: 0.3 })), JADIE_VOICE);
+  const LEAD = 0.08, TAIL = 0.32;
+  let t = 0;
+  sections.forEach((sc, k) => { sc.said = raw.lines[k]; sc.from = t; t += Math.max(sc.min, LEAD + (sc.said.end - sc.said.start) + TAIL); sc.to = t; });
+  const D = t + 0.4, xf = 0.16;
+  sections.at(-1).to = D;
+  log(`X1: ${sections.map((sc) => `${sc.key} ${(sc.to - sc.from).toFixed(1)}s`).join(', ')} = ${D.toFixed(1)} s`);
+  const at0 = (sc, k) => sc.from + (k ? LEAD : 0.02);
+  const voWav = join(tmp, 'X1-placed.wav');
+  await run(FFMPEG, ['-hide_banner', '-y', '-i', raw.wav, '-filter_complex',
+    sections.map((sc, k) => `[0]atrim=${Math.max(0, sc.said.start - 0.03).toFixed(3)}:${(sc.said.end + 0.1).toFixed(3)},asetpts=PTS-STARTPTS,adelay=delays=${Math.round(at0(sc, k) * 1000)}:all=1[p${k}]`).join(';')
+      + `;${sections.map((_, k) => `[p${k}]`).join('')}amix=inputs=${sections.length}:normalize=0,apad,atrim=0:${D.toFixed(3)}[o]`, '-map', '[o]', '-ar', '48000', '-ac', '1', voWav]);
+  const shift = (sc, k) => at0(sc, k) + 0.03 - sc.said.start;
+  const v = { wav: voWav, duration: D, lines: sections.map((sc, k) => ({ ...sc.said, start: sc.said.start + shift(sc, k), end: sc.said.end + shift(sc, k), words: sc.said.words.map((w) => ({ ...w, start: w.start + shift(sc, k), end: w.end + shift(sc, k) })) })) };
+
+  const shots = [];
+  for (const [i, sc] of sections.entries()) {
+    const d = sc.to - sc.from + (i < sections.length - 1 ? xf : 0);
+    const spec = { duration: d, ease: 'sine', newcomerTags: false, hours: [{ t: 0, h: 22 }], ...sc.build(d) };
+    spec.actors = (spec.actors ?? []).map((a) => ({ ...a, talk: [{ from: LEAD, to: LEAD + (sc.said.end - sc.said.start) }] }));
+    if (args.stills) {
+      for (const f of [0.15, 0.6, 0.95]) {
+        const missing = await page.evaluate((s) => window.kinsburgReel.setScript(s), spec);
+        if (missing.length) throw new Error(`${sc.key}: not found: ${missing.join(', ')}`);
+        const url = await page.evaluate((x) => window.kinsburgReel.captureFrame(x, 'image/jpeg', 0.9), d * f);
+        writeFileSync(join(String(args.stills), `X1-${String(i).padStart(2, '0')}-${sc.key}-${Math.round(f * 100)}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
+      }
+      continue;
+    }
+    shots.push({ file: await film(page, tmp, `X1-${i}`, spec), at: sc.from });
+  }
+  const overlays = [{ png: await png(join(tmp, 'X1-shade.png'), '<div class="tr-shade"></div>'), from: 0, to: D, noFade: true }];
+  for (const [i, sc] of sections.entries()) {
+    const o = sc.over, html = o.html ?? `<div class="tr-top"><div class="tr-kick">Kinsburg</div><div class="tr-head" style="font-size:96px">${o.head}</div>${o.sub ? `<div class="tr-sub" style="font-size:46px">${esc(o.sub)}</div>` : ''}</div>`;
+    overlays.push({ png: await png(join(tmp, `X1-text-${i}.png`), html), from: i ? sc.from + 0.04 : 0, to: sc.to + 0.03, fade: i ? 0.12 : 0.01, ...(o.dim ? { dim: true } : {}) });
+  }
+  for (const [i, c] of captionChunks(v, 1).entries()) overlays.push({ png: await png(join(tmp, `X1-cap${i}.png`), captionHtml(c, 'word')), from: c.start, to: c.end, noFade: true });
+  if (args.stills) {
+    for (const [i, sc] of sections.entries()) for (const f of [15, 60, 95]) {
+      const still = join(String(args.stills), `X1-${String(i).padStart(2, '0')}-${sc.key}-${f}.jpg`);
+      await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', still, '-i', overlays[0].png, '-i', overlays[i + 1].png, '-filter_complex', '[0][1]overlay[a];[a][2]overlay', '-q:v', '3', still.replace('.jpg', '-text.jpg')]);
+    }
+    log(`stills in ${args.stills}`);
+    return;
+  }
+  const silence = join(tmp, 'X1-silence.wav');
+  await run(FFMPEG, ['-hide_banner', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', D.toFixed(3), silence]);
+  await finish(tmp, 'X1', {
+    xf, shots, overlays, voice: v, duration: D, music: silence, musicVolume: 1, rewriteCaption: true,
+    caption: `Santa's got ${stops} stops in this city, and you're not on his list yet. Comment MOVE IN before the 25th to get your house 🎅\n\nEveryone who lives in Kinsburg on 25 December wakes up to 150 town coins. That's enough for a pet fox, and yes, it lives in your yard.\n\nKinsburg is a virtual city builder you play from the comments, and every single house in it belongs to a real person on Instagram. It's snowing. There's a giant tree. Santa keeps buzzing the stadium.\n\nFollow so you're here when he lands.\n\n#kinsburg #citybuilder #virtualcity #christmas`,
+    coverBg: await thumbStill(page, tmp, 'X1', { target: square, zoom: 1.35, y: 0.78, hour: 22, sleigh: [{ from: -1, to: 2, y: 0.47, scale: 2.1 }] }),
+    coverHtml: `<div class="tr-shade" style="height:1000px"></div><div style="position:absolute;left:50px;right:50px;top:${THUMB.top}px;text-align:center;color:${C.white};font-weight:900;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 34px rgba(11,20,48,.6)">
+  <div style="font-size:112px;line-height:1">You’re not on</div><div style="font-size:176px;line-height:1.02;color:${C.gold};letter-spacing:-.03em;margin-top:4px">Santa’s list</div></div>`,
+  });
+  return { stops, days, lot };
+}
+
+// ── Christmas Reel #2: "17 people beat you onto Santa's list overnight." (the sequel) ──
+// Counts from Reel #1 (its caption says how many stops Santa had), shows every new name on the list,
+// and ends on the next dark lot. Voice only: a song is added in the Instagram app.
+//   npm run reel:launch -- --only X2 --url https://kinsburg.com        (--stills <dir> for a quick look)
+async function reelX2({ tmp, page, R }) {
+  const people = R.filter((r) => r.id !== 'kinsburgtown' && !r.id.startsWith('vacant.lot.')), byNum = [...people].sort((a, b) => a.number - b.number);
+  const cap1File = join(OUT, FOLDER.X1, 'kinsburg-christmas-01-santas-list.txt');
+  const before = Number(args.before) || Number(existsSync(cap1File) && readFileSync(cap1File, 'utf8').match(/Santa's got (\d+) stops/)?.[1]);
+  if (!before) throw new Error('how many stops did Santa have in part 1? pass --before N');
+  const stops = people.length, fresh = byNum.filter((r) => r.number > before + 1), grew = fresh.length, lot = R.length + 1;
+  if (grew < 2) throw new Error(`only ${grew} new since part 1: not much of a sequel`);
+  const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const days = Math.round((Date.UTC(today.getFullYear(), 11, 25) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
+  if (days < 1) throw new Error('Christmas has been');
+  const pos = Object.fromEntries(await page.evaluate((ids) => ids.map((id) => [id, window.kinsburgReel.where(id)]), [...R.map((r) => r.id), 'next']));
+  const frame = (ids, { frac = 0.82, min = 0.5, max = 3, y = 0.62 } = {}) => {
+    const ps = ids.map((id) => pos[id]).filter(Boolean), xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return { target: `xy:${((x0 + x1) / 2).toFixed(1)},${((y0 + y1) / 2).toFixed(1)}`, zoom: Math.max(min, Math.min(max, (W * frac) / Math.max(160, x1 - x0), (H * 0.36) / Math.max(120, y1 - y0))), y };
+  };
+  const drift = (f, d, k = 1.07) => [{ t: 0, target: f.target, zoom: f.zoom, y: f.y }, { t: d, target: f.target, zoom: f.zoom * k, y: f.y }];
+  const square = 'landmark:townhall', home = { at: JADIE, dx: -36, dy: -18 };
+  const newF = frame(fresh.map((r) => r.id), { frac: 0.85, min: 1.4, max: 2.6, y: 0.64 });
+  // the biggest bunch of skyscrapers (they're spread around town)
+  const skys = people.filter((r) => r.home === 'skyscraper'), near = (p, q) => Math.hypot(pos[p.id].x - pos[q.id].x, pos[p.id].y - pos[q.id].y) < 420;
+  const skyBunch = skys.map((p) => skys.filter((q) => near(p, q))).sort((x, y) => y.length - x.length)[0] ?? skys;
+  const skysF = frame(skyBunch.map((r) => r.id), { frac: 0.7, min: 1.6, max: 2.2, y: 0.76 });
+  const jadie = (pose, pet = 'dog') => (d) => ({ keys: [{ t: 0, target: 'actor:jadie', zoom: 13, y: 0.53 }, { t: d, target: 'actor:jadie', zoom: 13.8, y: 0.53 }], actors: [{ id: 'jadie', hat: 'santa', keys: [{ t: 0, ...home, pose, face: 1, pet }, { t: d, ...home, pose, face: 1 }] }] });
+
+  const sections = [];
+  const S = (key, text, say, build, over, min = 1.5) => sections.push({ key, line: { text, say: say ?? text }, build, over, min });
+  S('hook', `*${grew}* people beat you onto Santa's list overnight.`, `${cap1(sayNumber(grew))} people beat you onto Santa's list overnight.`,
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 1.0, y: 0.66 }, { t: d, target: square, zoom: 1.15, y: 0.66 }], rings: fresh.map((r, i) => ({ id: r.id, from: -1 })), sleigh: [{ from: -1.2, to: d + 1.2, y: 0.33, scale: 1.9 }] }),
+    { head: `<b>${grew}</b> people beat you` }, 2.4);
+  S('stops', `Yesterday he had *${before}* stops. Today, *${stops}*.`, `Yesterday he had ${sayNumber(before)} stops. Today, ${sayNumber(stops)}.`,
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 1.15, y: 0.66 }, { t: d, target: square, zoom: 0.95, y: 0.66 }], rings: people.map((r) => ({ id: r.id, from: -1 })), sleigh: [] }),
+    { html: `<div class="tr-mid" style="top:470px"><div class="x-big"><s>${before}</s> → <b>${stops}</b></div><div class="tr-sub" style="text-align:center;color:#fff;font-size:46px;font-weight:800;text-shadow:0 3px 14px rgba(11,20,48,.7)">stops for Santa</div></div>` });
+  S('names', `Here they are, all ${grew}, in the order they moved in.`, `Here they are, all ${sayNumber(grew)}, in the order they moved in.`,
+    (d) => ({ keys: drift(newF, d, 1.05), rings: fresh.map((r) => ({ id: r.id, from: -1 })), sleigh: [] }), { list: true }, 3.6);
+  S('thrilled', "He's *thrilled*.", "He's thrilled.", (d) => ({ keys: drift(skysF, d), sleigh: [{ from: -0.3, to: d + 0.4, y: 0.34, scale: 2.0 }] }), { head: 'He’s <b>thrilled</b>' });
+  S('tired', "Okay, he's tired. But thrilled.", null, (d) => ({ keys: drift(skysF, d, 1.04), sleigh: [{ from: -0.2, to: d + 2.8, y: 0.5, dir: -1, scale: 2.2 }] }), { head: 'Okay, he’s <b>tired</b>', sub: 'but thrilled' });
+  S('coins', 'Everyone on the list wakes up to *150* coins on the 25th, which is exactly enough for a pet *fox*.', 'Everyone on the list wakes up to a hundred and fifty coins on the twenty fifth, which is exactly enough for a pet fox.',
+    (d) => ({ keys: drift(newF, d, 1.12), sleigh: [], gifts: fresh.map((r, i) => ({ id: r.id, size: 15, from: 0.2 + (i / grew) * Math.max(1, d - 1.5) })) }), { head: '<b>150</b> coins each', sub: '25 December · a pet fox' });
+  S('lot', `Now look at lot *${lot}*.`, `Now look at lot ${sayNumber(lot)}.`, (d) => ({ keys: [{ t: 0, target: 'next', zoom: 2.0, y: 0.62 }, { t: d, target: 'next', zoom: 2.6, y: 0.62 }], rings: [{ id: 'next', from: 0.2 }], sleigh: [] }), { head: `Lot <b>${lot}</b>` });
+  S('dark', 'Dark.', null, (d) => ({ keys: [{ t: 0, target: 'next', zoom: 2.9, y: 0.6 }, { t: d, target: 'next', zoom: 3.3, y: 0.6 }], rings: [{ id: 'next', from: 0 }], sleigh: [] }), { head: 'Dark.', sub: 'not on the list' }, 1.4);
+  S('days', `*${days}* days left.`, `${cap1(sayNumber(days))} days left.`, (d) => ({ keys: [{ t: 0, target: square, zoom: 1.5, y: 0.62 }, { t: d, target: square, zoom: 1.6, y: 0.62 }], sleigh: [] }),
+    { html: `<div class="tr-mid" style="top:560px"><div class="x-days"><b>${days}</b><span>days till Santa</span></div></div>` });
+  S('move', `Comment MOVE IN and you're stop *${stops + 1}*.`, `Comment, move in, and you're stop ${sayNumber(stops + 1)}.`,
+    (d) => ({ keys: [{ t: 0, target: 'next', zoom: 2.7, y: 0.62 }, { t: d, target: 'next', zoom: 3.1, y: 0.62 }], rings: [{ id: 'next', from: 0 }], labels: [{ id: 'next', num: `Stop ${stops + 1}`, text: '@your_name', from: 0.2, to: d + 1 }], gifts: [{ id: 'next', from: 1.0, dx: 0, dy: 4, size: 20 }], sleigh: [{ from: -0.4, to: 3.4, y: 0.4, dir: -1, scale: 1.8 }] }), { head: 'Comment <b>MOVE IN</b>' }, 3.0);
+  S('follow', "Follow, so tomorrow you can see if your name made it.", null, (d) => ({ ...jadie('wave')(d), sleigh: [] }), { head: '<b>Follow</b>', sub: 'is your name on tomorrow’s list?' });
+  S('loop', `Because today, ${grew} people beat you to it.`, `Because today, ${sayNumber(grew)} people beat you to it.`,
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 0.9, y: 0.66 }, { t: d, target: square, zoom: 1.0, y: 0.66 }], rings: fresh.map((r) => ({ id: r.id, from: 0 })), sleigh: [] }), { head: `<b>${grew}</b> people beat you`, sub: 'tomorrow, be one of them 🎅' });
+
+  const raw = await narrate(tmp, 'X2', sections.map((sc) => ({ ...sc.line, gap: 0.3 })), JADIE_VOICE);
+  const LEAD = 0.08, TAIL = 0.32;
+  let t = 0;
+  sections.forEach((sc, k) => { sc.said = raw.lines[k]; sc.from = t; t += Math.max(sc.min, LEAD + (sc.said.end - sc.said.start) + TAIL); sc.to = t; });
+  const D = t + 0.4, xf = 0.16;
+  sections.at(-1).to = D;
+  log(`X2: ${sections.map((sc) => `${sc.key} ${(sc.to - sc.from).toFixed(1)}s`).join(', ')} = ${D.toFixed(1)} s`);
+  const at0 = (sc, k) => sc.from + (k ? LEAD : 0.02);
+  const voWav = join(tmp, 'X2-placed.wav');
+  await run(FFMPEG, ['-hide_banner', '-y', '-i', raw.wav, '-filter_complex',
+    sections.map((sc, k) => `[0]atrim=${Math.max(0, sc.said.start - 0.03).toFixed(3)}:${(sc.said.end + 0.1).toFixed(3)},asetpts=PTS-STARTPTS,adelay=delays=${Math.round(at0(sc, k) * 1000)}:all=1[p${k}]`).join(';')
+      + `;${sections.map((_, k) => `[p${k}]`).join('')}amix=inputs=${sections.length}:normalize=0,apad,atrim=0:${D.toFixed(3)}[o]`, '-map', '[o]', '-ar', '48000', '-ac', '1', voWav]);
+  const shift = (sc, k) => at0(sc, k) + 0.03 - sc.said.start;
+  const v = { wav: voWav, duration: D, lines: sections.map((sc, k) => ({ ...sc.said, start: sc.said.start + shift(sc, k), end: sc.said.end + shift(sc, k), words: sc.said.words.map((w) => ({ ...w, start: w.start + shift(sc, k), end: w.end + shift(sc, k) })) })) };
+
+  const shots = [];
+  for (const [i, sc] of sections.entries()) {
+    const d = sc.to - sc.from + (i < sections.length - 1 ? xf : 0);
+    const spec = { duration: d, ease: 'sine', newcomerTags: false, hours: [{ t: 0, h: 22 }], ...sc.build(d) };
+    spec.actors = (spec.actors ?? []).map((a) => ({ ...a, talk: [{ from: LEAD, to: LEAD + (sc.said.end - sc.said.start) }] }));
+    if (args.stills) {
+      for (const f of [0.15, 0.6, 0.95]) {
+        const missing = await page.evaluate((x) => window.kinsburgReel.setScript(x), spec);
+        if (missing.length) throw new Error(`${sc.key}: not found: ${missing.join(', ')}`);
+        const url = await page.evaluate((x) => window.kinsburgReel.captureFrame(x, 'image/jpeg', 0.9), d * f);
+        writeFileSync(join(String(args.stills), `X2-${String(i).padStart(2, '0')}-${sc.key}-${Math.round(f * 100)}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
+      }
+      continue;
+    }
+    shots.push({ file: await film(page, tmp, `X2-${i}`, spec), at: sc.from });
+  }
+  const overlays = [{ png: await png(join(tmp, 'X2-shade.png'), '<div class="tr-shade"></div>'), from: 0, to: D, noFade: true }];
+  const textOf = [];
+  for (const [i, sc] of sections.entries()) {
+    const o = sc.over;
+    if (o.list) {
+      // the new names appear one by one, in the order they moved in
+      const card = (k) => `<div class="tr-mid" style="top:330px"><div class="x-list long"><h3>Santa’s list · new</h3>${fresh.slice(0, k).map((r) => `<div class="x-row"><span>#${r.number}</span><div>@${esc(r.handle)}</div><em>✓</em></div>`).join('')}</div></div>`;
+      const dur = Math.min(sc.to - sc.from - 0.5, 2.6), seq = [];
+      for (let k = 1; k <= grew; k++) seq.push({ file: await png(join(tmp, `X2-list-${k}.png`), card(k)), d: k === grew ? sc.to - sc.from - dur : dur / grew });
+      overlays.push({ seq, from: sc.from + 0.06, to: sc.to + 0.03, fade: 0.12, dim: true });
+      textOf.push(seq.at(-1).file);
+      continue;
+    }
+    const html = o.html ?? `<div class="tr-top"><div class="tr-kick">Kinsburg</div><div class="tr-head" style="font-size:96px">${o.head}</div>${o.sub ? `<div class="tr-sub" style="font-size:46px">${esc(o.sub)}</div>` : ''}</div>`;
+    const f = await png(join(tmp, `X2-text-${i}.png`), html);
+    textOf.push(f);
+    overlays.push({ png: f, from: i ? sc.from + 0.04 : 0, to: sc.to + 0.03, fade: i ? 0.12 : 0.01 });
+  }
+  for (const [i, c] of captionChunks(v, 1).entries()) overlays.push({ png: await png(join(tmp, `X2-cap${i}.png`), captionHtml(c, 'word')), from: c.start, to: c.end, noFade: true });
+  if (args.stills) {
+    for (const [i, sc] of sections.entries()) for (const f of [15, 60, 95]) {
+      const still = join(String(args.stills), `X2-${String(i).padStart(2, '0')}-${sc.key}-${f}.jpg`);
+      await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', still, '-i', overlays[0].png, '-i', textOf[i], '-filter_complex', '[0][1]overlay[a];[a][2]overlay', '-q:v', '3', still.replace('.jpg', '-text.jpg')]);
+    }
+    log(`stills in ${args.stills}`);
+    return;
+  }
+  const silence = join(tmp, 'X2-silence.wav');
+  await run(FFMPEG, ['-hide_banner', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', D.toFixed(3), silence]);
+  await finish(tmp, 'X2', {
+    xf, shots, overlays, voice: v, duration: D, music: silence, musicVolume: 1, rewriteCaption: true,
+    caption: `${grew} people beat you onto Santa's list overnight. Comment MOVE IN before the 25th and you're stop ${stops + 1} 🎅\n\nYesterday Santa had ${before} stops in Kinsburg. Today he's got ${stops}, and every one of them is a real person on Instagram with their name on their own house.\n\nEveryone who lives here on 25 December wakes up to 150 town coins, enough for a pet fox. Lot ${lot} is still dark.\n\nKinsburg is a virtual city builder you play from the comments. Follow to see if your name makes the list tomorrow.\n\n#kinsburg #citybuilder #virtualcity #christmas`,
+    coverBg: await thumbStill(page, tmp, 'X2', { target: square, zoom: 1.35, y: 0.78, hour: 22, sleigh: [{ from: -1, to: 2, y: 0.47, scale: 2.1 }] }),
+    coverHtml: `<div class="tr-shade" style="height:1000px"></div><div style="position:absolute;left:50px;right:50px;top:${THUMB.top}px;text-align:center;color:${C.white};font-weight:900;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 34px rgba(11,20,48,.6)">
+  <div style="font-size:250px;line-height:.95;color:${C.gold};letter-spacing:-.03em">${grew}</div><div style="font-size:104px;line-height:1.02">beat you onto</div><div style="font-size:120px;line-height:1.02;color:${C.gold}">Santa’s list</div></div>`,
+  });
+  return { before, stops, grew, lot, days };
+}
+
+// ── Christmas Reel #3: "Someone stole our Christmas tree. You're one of 193 suspects." (a two-part mystery) ──
+// The town-square tree vanishes (setScript noTree), with three clues: hoofprints, a golden bell, and
+// Jadie's dog with a pine needle. Comment your guess; the right ones (Santa) win 50 town coins at the
+// reveal (POST /admin/whodunit). Voice only: a song is added in the Instagram app.
+//   npm run reel:launch -- --only X3 --url https://kinsburg.com        (--stills <dir> for a quick look)
+async function reelX3({ tmp, page, R }) {
+  const people = R.filter((r) => r.id !== 'kinsburgtown' && !r.id.startsWith('vacant.lot.'));
+  const n = people.length, home = { at: JADIE, dx: -36, dy: -18 }, square = 'landmark:townhall';
+  const missing0 = await page.evaluate(() => window.kinsburgReel.where('tree'));
+  if (!missing0) throw new Error('no Christmas tree in town (the Christmas look is off)');
+  const night = [{ t: 0, h: 22 }], day = [{ t: 0, h: 9.5 }];
+  const jadie = (pose, face = 1) => (d) => ({ keys: [{ t: 0, target: 'actor:jadie', zoom: 13, y: 0.53 }, { t: d, target: 'actor:jadie', zoom: 13.8, y: 0.53 }], actors: [{ id: 'jadie', keys: [{ t: 0, ...home, pose, face, pet: 'dog' }, { t: d, ...home, pose, face }] }] });
+  const stumpShot = (z0, z1, h = night) => (d) => ({ hours: h, keys: [{ t: 0, target: 'tree', zoom: z0, y: 0.5 }, { t: d, target: 'tree', zoom: z1, y: 0.5 }], noTree: true, clues: { stump: -1 } });
+
+  const sections = [];
+  const S = (key, text, say, build, over, min = 1.5) => sections.push({ key, line: { text, say: say ?? text }, build, over, min });
+  S('hook', 'Someone *stole* our Christmas tree.', null, stumpShot(2.3, 2.6), { head: 'Someone <b>stole</b> our tree', stamp: 'STOLEN' }, 2.1);
+  S('suspects', `You're one of *${n}* suspects.`, `You're one of ${sayNumber(n)} suspects.`,
+    (d) => ({ hours: night, keys: [{ t: 0, target: 'tree', zoom: 2.6, y: 0.5 }, { t: d, target: square, zoom: 0.9, y: 0.6 }], noTree: true, clues: { stump: -1 }, rings: people.map((r, i) => ({ id: r.id, from: 0.3 + (i / n) * 1.2 })) }),
+    { head: `<b>${n}</b> suspects`, sub: 'you’re one of them' }, 2.0);
+  S('before', 'Last night, it was right here.', null, (d) => ({ hours: night, keys: [{ t: 0, target: 'tree', zoom: 2.1, y: 0.6 }, { t: d, target: 'tree', zoom: 2.3, y: 0.6 }] }), { head: 'Last night', tag: 'BEFORE' });
+  S('after', 'This morning? *Gone*.', 'This morning? Gone.', stumpShot(2.3, 2.5, day), { head: 'This morning: <b>gone</b>', tag: 'AFTER' });
+  S('clue1', "Clue 1. Footprints in the snow, except they aren't footprints, they're *hooves*.", "Clue one. Footprints in the snow, except they aren't footprints, they're hooves.",
+    (d) => ({ hours: day, keys: [{ t: 0, target: 'tree', zoom: 3.2, y: 0.52 }, { t: d, target: 'tree', zoom: 2.7, y: 0.58 }], noTree: true, clues: { stump: -1, hooves: 0.4 } }), { head: 'Clue 1', sub: 'hoofprints 🦌' });
+  S('clue2', 'Clue 2. A golden *bell*, right where the tree stood.', 'Clue two. A golden bell, right where the tree stood.',
+    (d) => ({ hours: day, keys: [{ t: 0, target: 'tree', zoom: 3.6, y: 0.48 }, { t: d, target: 'tree', zoom: 4.4, y: 0.48 }], noTree: true, clues: { stump: -1, hooves: -1, bell: 0.3 } }), { head: 'Clue 2', sub: 'a golden bell 🔔' });
+  S('clue3', 'Clue 3. My *dog*. 1 pine needle.', 'Clue three. My dog. One pine needle.', (d) => ({ hours: day, ...jadie('look')(d) }), { head: 'Clue 3', sub: 'the dog 🐶 · 1 pine needle' });
+  S('dog', "I'm not saying it was the dog. I'm just saying.", null, (d) => ({ hours: day, ...jadie('point', -1)(d) }), { head: 'Suspicious 🐶' });
+  S('who', 'So who did it?', null, stumpShot(1.6, 1.5, day), { head: 'So who <b>did it</b>?' });
+  S('guess', 'Comment your guess, and if you get it right you win *50* coins.', 'Comment your guess, and if you get it right, you win fifty coins.',
+    (d) => ({ hours: day, keys: [{ t: 0, target: square, zoom: 1.1, y: 0.6 }, { t: d, target: square, zoom: 1.2, y: 0.6 }], noTree: true, clues: { stump: -1, hooves: -1, bell: -1 } }), { head: 'Comment your <b>guess</b>', sub: 'right guess = 50 town coins' });
+  S('follow', 'Answer in part 2. *Follow*.', 'Answer in part two. Follow.', (d) => ({ hours: day, ...jadie('wave')(d) }), { head: '', sign: true });
+  S('loop', "Because someone stole our Christmas tree, and right now, you're a *suspect*.", null, stumpShot(2.0, 2.3), { head: 'You’re a <b>suspect</b>' });
+
+  const raw = await narrate(tmp, 'X3', sections.map((sc) => ({ ...sc.line, gap: 0.3 })), JADIE_VOICE);
+  const LEAD = 0.08, TAIL = 0.32;
+  let t = 0;
+  sections.forEach((sc, k) => { sc.said = raw.lines[k]; sc.from = t; t += Math.max(sc.min, LEAD + (sc.said.end - sc.said.start) + TAIL); sc.to = t; });
+  const D = t + 0.4, xf = 0.16;
+  sections.at(-1).to = D;
+  log(`X3: ${sections.map((sc) => `${sc.key} ${(sc.to - sc.from).toFixed(1)}s`).join(', ')} = ${D.toFixed(1)} s`);
+  const at0 = (sc, k) => sc.from + (k ? LEAD : 0.02);
+  const voWav = join(tmp, 'X3-placed.wav');
+  await run(FFMPEG, ['-hide_banner', '-y', '-i', raw.wav, '-filter_complex',
+    sections.map((sc, k) => `[0]atrim=${Math.max(0, sc.said.start - 0.03).toFixed(3)}:${(sc.said.end + 0.1).toFixed(3)},asetpts=PTS-STARTPTS,adelay=delays=${Math.round(at0(sc, k) * 1000)}:all=1[p${k}]`).join(';')
+      + `;${sections.map((_, k) => `[p${k}]`).join('')}amix=inputs=${sections.length}:normalize=0,apad,atrim=0:${D.toFixed(3)}[o]`, '-map', '[o]', '-ar', '48000', '-ac', '1', voWav]);
+  const shift = (sc, k) => at0(sc, k) + 0.03 - sc.said.start;
+  const v = { wav: voWav, duration: D, lines: sections.map((sc, k) => ({ ...sc.said, start: sc.said.start + shift(sc, k), end: sc.said.end + shift(sc, k), words: sc.said.words.map((w) => ({ ...w, start: w.start + shift(sc, k), end: w.end + shift(sc, k) })) })) };
+
+  const shots = [];
+  for (const [i, sc] of sections.entries()) {
+    const d = sc.to - sc.from + (i < sections.length - 1 ? xf : 0);
+    const spec = { duration: d, ease: 'sine', newcomerTags: false, sleigh: [], ...sc.build(d) };
+    spec.actors = (spec.actors ?? []).map((a) => ({ ...a, talk: [{ from: LEAD, to: LEAD + (sc.said.end - sc.said.start) }] }));
+    if (args.stills) {
+      for (const f of [0.15, 0.6, 0.95]) {
+        const missing = await page.evaluate((x) => window.kinsburgReel.setScript(x), spec);
+        if (missing.length) throw new Error(`${sc.key}: not found: ${missing.join(', ')}`);
+        const url = await page.evaluate((x) => window.kinsburgReel.captureFrame(x, 'image/jpeg', 0.9), d * f);
+        writeFileSync(join(String(args.stills), `X3-${String(i).padStart(2, '0')}-${sc.key}-${Math.round(f * 100)}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
+      }
+      continue;
+    }
+    shots.push({ file: await film(page, tmp, `X3-${i}`, spec), at: sc.from });
+  }
+  const overlays = [{ png: await png(join(tmp, 'X3-shade.png'), '<div class="tr-shade"></div>'), from: 0, to: D, noFade: true }];
+  const textOf = [];
+  for (const [i, sc] of sections.entries()) {
+    const o = sc.over;
+    let html = o.sign ? '' : `<div class="tr-top"><div class="tr-kick">Kinsburg · who stole the tree?</div><div class="tr-head" style="font-size:96px">${o.head}</div>${o.sub ? `<div class="tr-sub" style="font-size:46px">${esc(o.sub)}</div>` : ''}</div>`;
+    if (o.stamp) html += `<div class="tr-mid" style="top:640px"><div style="border:12px solid #e2574a;color:#e2574a;border-radius:24px;padding:6px 40px;font-size:150px;font-weight:900;letter-spacing:.06em;transform:rotate(-8deg);background:rgba(255,255,255,.08);text-shadow:0 4px 18px rgba(11,20,48,.5)">${esc(o.stamp)}</div></div>`;
+    if (o.tag) html += `<div class="ep-tag" style="top:600px"><div>${esc(o.tag)}</div></div>`;
+    const f = await png(join(tmp, `X3-text-${i}.png`), html);
+    textOf.push(f);
+    overlays.push({ png: f, from: i ? sc.from + 0.04 : 0, to: sc.to + 0.03, fade: i ? 0.12 : 0.01 });
+    if (o.sign) overlays.push({ png: await sign(tmp, 'X3', 'Part 2', 'Follow'), from: sc.from + 0.3, to: sc.to, fade: 0.15 });
+  }
+  for (const [i, c] of captionChunks(v, 1).entries()) overlays.push({ png: await png(join(tmp, `X3-cap${i}.png`), captionHtml(c, 'word')), from: c.start, to: c.end, noFade: true });
+  if (args.stills) {
+    for (const [i, sc] of sections.entries()) for (const f of [15, 60, 95]) {
+      const still = join(String(args.stills), `X3-${String(i).padStart(2, '0')}-${sc.key}-${f}.jpg`);
+      await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', still, '-i', overlays[0].png, '-i', textOf[i], '-filter_complex', '[0][1]overlay[a];[a][2]overlay', '-q:v', '3', still.replace('.jpg', '-text.jpg')]);
+    }
+    log(`stills in ${args.stills}`);
+    return;
+  }
+  const silence = join(tmp, 'X3-silence.wav');
+  await run(FFMPEG, ['-hide_banner', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', D.toFixed(3), silence]);
+  await finish(tmp, 'X3', {
+    xf, shots, overlays, voice: v, duration: D, music: silence, musicVolume: 1, rewriteCaption: true,
+    caption: `Someone stole the Christmas tree from Kinsburg's town square. Comment who you think did it 🎄🔍\n\nThree clues: hoofprints in the snow, a golden bell where the tree stood, and a dog with a pine needle in his mouth. Get it right and you win 50 town coins (you need a house to keep them: comment MOVE IN too).\n\nKinsburg is a virtual city builder you play from the comments, where every house belongs to a real person on Instagram. ${n} suspects live here.\n\nThe answer drops in part 2. Follow so you see who did it.\n\n#kinsburg #citybuilder #virtualcity #christmas`,
+    coverBg: await thumbStill(page, tmp, 'X3', { target: 'tree', zoom: 2.0, y: 0.8, hour: 22, noTree: true, clues: { stump: -1, hooves: -1, bell: -1 } }),
+    coverHtml: `<div class="tr-shade" style="height:1000px"></div><div style="position:absolute;left:50px;right:50px;top:${THUMB.top}px;text-align:center;color:${C.white};font-weight:900;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 34px rgba(11,20,48,.6)">
+  <div style="font-size:118px;line-height:1">Who stole</div><div style="font-size:150px;line-height:1.02;color:${C.gold};letter-spacing:-.02em">the tree?</div><div style="display:inline-block;margin-top:22px;border:10px solid #e2574a;color:#e2574a;border-radius:22px;padding:4px 30px;font-size:84px;transform:rotate(-6deg);text-shadow:none">${n} SUSPECTS</div></div>`,
+  });
+  return { suspects: n };
+}
+
 // ── City tour: "Every follower who comments MOVE IN gets a house in this city" ──
 // Made like Keystone City's tour (own.ur.property): Jadie says the hook, then music and big text tour
 // the live city: the resident counter, three streets with every resident's name tag (the newest with
@@ -1645,7 +1987,7 @@ try {
   };
   const right = `${R.length.toLocaleString('en-US')} residents`;
   log(`${R.length} residents${demo ? ' (sample residents: re-run with --url after launch)' : ''}`);
-  for (const [id, make] of [['A', reelA], ['B', reelB], ['C', reelC], ['D', reelD], ['T1', reelT1], ['L1', reelL1], ['T2', reelT2], ['T3', reelT3], ['E', reelE], ['TR', reelTour], ['F1', reelF1]]) {
+  for (const [id, make] of [['A', reelA], ['B', reelB], ['C', reelC], ['D', reelD], ['T1', reelT1], ['L1', reelL1], ['T2', reelT2], ['T3', reelT3], ['E', reelE], ['TR', reelTour], ['F1', reelF1], ['X1', reelX1], ['X2', reelX2], ['X3', reelX3]]) {
     if (ONLY ? ONLY !== id : !['A', 'B', 'C'].includes(id)) continue; // D and the series only on request
     const t0 = Date.now();
     await make({ tmp, page, R, right, cardOf });

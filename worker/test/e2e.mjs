@@ -42,6 +42,7 @@ const VARS = {
   BUILD_HOUR_UTC: '24', // never build on the cron during tests: /admin/builds { run } builds on demand
   IG_CALLS_ENABLED: 'false',
   HOMES_LIMIT: '3',
+  TEST_CLOCK: '1',
   FOLLOWERS_CHECK_MINUTES: '0', // read the follower count on every poll in tests
 };
 
@@ -668,6 +669,40 @@ try {
   t = await (await fetch(`${BASE}/api/city/town.json`)).json();
   ok(t.cityCash.goal.done?.followers === FOLLOWERS && castles() === castles0 + 1 && t.builds.find((x) => x.id === t.cityCash.goal.done.buildId)?.kind === 'castle', 'reaching the goal builds it the same hour, once', { goal: t.cityCash.goal, castles: castles() });
   ok((await cashNow()) === cashG + 3 * 1500 - 50000, 'the goal build is paid from city cash (after the new followers paid in)', { before: cashG, after: await cashNow() });
+
+  console.log('\nChristmas present (150 coins each, once)');
+  const coinsOf = async () => Object.fromEntries((await loadCity()).data.residents.map((x) => [x.id, x.coins ?? 0]));
+  const c0 = await coinsOf(), gifted = Object.keys(c0).filter((h) => h !== 'kinsburgtown' && !h.startsWith('vacant.lot.'));
+  const gift = async (at) => (await admin('/admin/gifts', { at })).json();
+  j = await gift('2026-12-25T00:00:00Z');
+  ok(!j.open && !j.paid.length, 'nothing before 25 December, 00:30 UTC');
+  j = await gift('2026-12-25T00:35:00Z');
+  const c1 = await coinsOf();
+  ok(j.paid.length === gifted.length && gifted.every((h) => c1[h] === c0[h] + 150), 'everyone who lives here gets 150 coins, and the city shows them', { paid: j.paid.length, residents: gifted.length });
+  ok((c1.kinsburgtown ?? 0) === (c0.kinsburgtown ?? 0), "the city's own account gets none");
+  j = await gift('2026-12-25T00:50:00Z');
+  ok(j.open && !j.paid.length && JSON.stringify(await coinsOf()) === JSON.stringify(c1), 'running again pays nobody twice');
+  COMMENTS.m2[0].push({ id: 'xm1', text: 'MOVE IN', username: 'late.elf' });
+  await runSchedules();
+  j = await gift('2026-12-25T20:00:00Z');
+  ok(j.paid.join() === 'late.elf' && (await coinsOf())['late.elf'] === 150, 'someone who moves in on Christmas Day gets one too', j.paid);
+  j = await gift('2026-12-26T12:00:00Z');
+  ok(!j.open, 'and it closes when the 25th is over everywhere');
+
+  console.log('\nWho stole the tree? (50 coins for the right guesses)');
+  COMMENTS.m2[0].push(
+    { id: 'wd1', text: 'it was SANTA 🎅', username: 'friend_a' },
+    { id: 'wd2', text: 'the dog did it', username: 'third_person' },
+    { id: 'wd3', text: 'Santa Claus obviously', username: 'not.a.resident' },
+    { id: 'wd4', text: 'santa santa', username: 'friend_a' },
+  );
+  const fa0 = (await coinsOf())['friend_a'];
+  j = await (await admin('/admin/whodunit', { media: 'm2' })).json();
+  ok(j.winners?.join() === 'friend_a' && j.notResidents?.join() === 'not.a.resident' && !j.paid.length, 'a dry run lists the right guesses (once each) and who has no house', j);
+  j = await (await admin('/admin/whodunit', { media: 'm2', pay: true })).json();
+  ok(j.paid.join() === 'friend_a' && (await coinsOf())['friend_a'] === fa0 + 50, 'paying gives each right guesser 50 coins', j);
+  j = await (await admin('/admin/whodunit', { media: 'm2', pay: true })).json();
+  ok(!j.paid.length && (await coinsOf())['friend_a'] === fa0 + 50, 'paying again gives nobody more');
 
   const st = await (await admin('/admin/stats')).json();
   console.log(`\nfinal: ${st.residents} residents, processed comments ${JSON.stringify(st.processedComments)}, stripe ${JSON.stringify(st.stripeEvents)}`);

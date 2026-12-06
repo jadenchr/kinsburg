@@ -15,6 +15,16 @@ const TAU = Math.PI * 2;
 
 export const xmasOn = christmasOn;
 
+// A scripted reel can hide the town-square tree ("Who stole the tree?"): the city's chunk cache is
+// rebuilt when this changes (index.ts), and the tree's twinkle goes with it.
+let treeHidden = false;
+export const isTreeHidden = () => treeHidden;
+export function setTreeHidden(v: boolean): boolean {
+  const changed = v !== treeHidden;
+  treeHidden = v;
+  return changed;
+}
+
 // ── sky for helpers that are not handed one (hipRoof is shared with the builds) ────────────────
 let curSky: SkyState | null = null;
 /** drawEntry tells us which sky the next sprite is lit with */
@@ -467,6 +477,7 @@ export function drawTwinkle(
     if (o.maxX < v.minX - 40 || o.minX > v.maxX + 40 || o.maxY < v.minY - 20 || o.minY > v.maxY + 20) continue;
     const gx = o.x + o.w / 2, gy = o.y + o.h / 2;
     const p: Proj = { cx: (gx - gy) * HW, cy: (gx + gy) * HH, s: 64 };
+    if (o.kind === 'xmastree' && treeHidden) continue;
     const bulbs = o.kind === 'xmastree' ? treeBulbs(p.cx, p.cy) : lightPoints(p, pathsFor(o.resident!.houseStyle, o.resident!.level ?? 0), o.seed);
     const big = o.kind === 'xmastree' ? 1.25 : 1;
     bulbs.forEach((b, k) => {
@@ -535,10 +546,12 @@ export function drawSnowfall(
 }
 
 // ── Santa's sleigh (screen space) ───────────────────────────────────────────────────────────────
-interface Flight {
+export interface Flight {
   s: number;
   dir: 1 | -1;
   yFrac: number;
+  /** size of the team, 1 = as on the live map */
+  scale?: number;
 }
 
 /** Where the sleigh is at frame time `t` (ms), or null. Live: now and then; reel: a flight every 40 s. */
@@ -597,14 +610,15 @@ function deer(ctx: CanvasRenderingContext2D, x: number, y: number, ph: number, f
  * Santa, four reindeer and a sparkle trail, crossing the night sky now and then. Screen space, a pure
  * function of `t` (ms). `reel` makes the flights come sooner so a short clip can catch one.
  */
-export function drawSleigh(ctx: CanvasRenderingContext2D, W: number, H: number, dpr: number, t: number, sky: SkyState, reel: boolean): void {
+export function drawSleigh(ctx: CanvasRenderingContext2D, W: number, H: number, dpr: number, t: number, sky: SkyState, reel: boolean, flight?: Flight | null): void {
   const dark = Math.max(0, Math.min(1, (sky.darkness - 0.55) / 0.25));
   if (dark <= 0) return;
-  const f = flightAt(t, reel);
+  // a scripted reel steers the sleigh itself (null = none in this shot)
+  const f = flight === undefined ? flightAt(t, reel) : flight;
   if (!f) return;
   const pal = sky.palette;
   const cssW = W / dpr;
-  const k = (Math.max(90, Math.min(220, cssW * 0.22)) * dpr) / 110; // px per sleigh unit (the whole team is ~110 units)
+  const k = ((Math.max(90, Math.min(220, cssW * 0.22)) * dpr) / 110) * (f.scale ?? 1); // px per sleigh unit (the whole team is ~110 units)
   const margin = 70 * k;
   const span = W + 2 * margin;
   const xAt = (s: number) => (f.dir > 0 ? -margin + s * span : W + margin - s * span);

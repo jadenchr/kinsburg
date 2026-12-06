@@ -30,6 +30,8 @@ export interface Env {
   HOMES_PER_DAY?: string;
   /** how often the follower count is read for city cash, in minutes (default 60) */
   FOLLOWERS_CHECK_MINUTES?: string;
+  /** '1' only in the tests: lets them run dated things (the Christmas present) at a chosen time */
+  TEST_CLOCK?: string;
   IG_REPLY_MAX_PER_RUN: string;
   IG_REPLY_MAX_PER_DAY?: string;
   /** Seconds per reply pacing window; IG_REPLY_MAX_PER_RUN replies per window in total (default 600). */

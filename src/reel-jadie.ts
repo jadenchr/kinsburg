@@ -25,7 +25,7 @@ export const JADIE_HEIGHT = 28 * SCALE;
  * Draw Jadie with his feet at (sx, sy) on screen. `k` is pixels per world unit (the camera zoom),
  * `face` 1 looks right, -1 left. `talk` opens and closes the mouth while his line plays.
  */
-export function drawJadie(ctx: CanvasRenderingContext2D, sx: number, sy: number, k: number, pose: JadiePose, t: number, face: 1 | -1 = 1, talk = false) {
+export function drawJadie(ctx: CanvasRenderingContext2D, sx: number, sy: number, k: number, pose: JadiePose, t: number, face: 1 | -1 = 1, talk = false, hat: 'santa' | null = null) {
   ctx.save();
   ctx.translate(sx, sy);
   ctx.scale(k * face * SCALE, k * SCALE);
@@ -152,6 +152,34 @@ export function drawJadie(ctx: CanvasRenderingContext2D, sx: number, sy: number,
   ctx.fillStyle = C.beanieBand;
   roundRect(ctx, -5.9, -26.6, 11.8, 1.9, 0.8);
   ctx.fill();
+
+  // Christmas reels: the beanie turns into a Santa hat (a drooping cone, white trim and a pompom)
+  if (hat === 'santa') {
+    const sway = Math.sin(t * 3.1) * 0.5;
+    ctx.fillStyle = C.beanie;
+    ctx.beginPath();
+    ctx.moveTo(-5.6, -26.4);
+    ctx.quadraticCurveTo(-4.4, -34.2, 1.4, -34.6);
+    ctx.quadraticCurveTo(6.6, -34.2, 8.6 + sway, -29.4);
+    ctx.quadraticCurveTo(5.6, -31.2, 4.9, -29.0);
+    ctx.lineTo(5.6, -26.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = C.beanieShade;
+    ctx.beginPath();
+    ctx.moveTo(2.6, -26.4);
+    ctx.quadraticCurveTo(3.4, -31.6, 8.6 + sway, -29.4);
+    ctx.quadraticCurveTo(5.6, -31.2, 4.9, -29.0);
+    ctx.lineTo(5.6, -26.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f6f3ec';
+    roundRect(ctx, -6.5, -27.4, 13, 3, 1.4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(8.8 + sway, -28.6, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   ctx.restore();

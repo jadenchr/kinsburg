@@ -14,6 +14,7 @@ import { getManifest, getShardBodies } from './city';
 import { type Env, json, log, packSize } from './env';
 import { flushReplyQueue, handleInstagramWebhook, pollComments, refreshToken } from './instagram';
 import { simTick } from './sim';
+import { christmasGifts } from './gifts';
 import { flushAnnouncements, politicsTick } from './politics';
 import { handleStripeWebhook } from './stripe';
 import { serveMedia } from './media';
@@ -148,7 +149,7 @@ export default {
       log('builds_failed', { error: String(err) });
     }
     // the city simulation steps every 15 minutes, even when Instagram is unreachable
-    for (const [name, step] of [['sim', () => simTick(env)], ['politics', () => politicsTick(env)], ['announce', () => flushAnnouncements(env)]] as const) {
+    for (const [name, step] of [['sim', () => simTick(env)], ['politics', () => politicsTick(env)], ['announce', () => flushAnnouncements(env)], ['gifts', () => christmasGifts(env)]] as const) {
       try {
         await step();
       } catch (err) {

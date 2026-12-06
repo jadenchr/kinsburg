@@ -26,7 +26,7 @@ import { createSimOverlay } from './sim-overlay';
 import { createPoliticsOverlay } from './politics-overlay';
 import { createNewcomersOverlay } from './newcomers-overlay';
 import { christmasOn } from '../season';
-import { drawSleigh, drawSnowfall, drawTwinkle } from './xmas';
+import { drawSleigh, drawSnowfall, drawTwinkle, setTreeHidden } from './xmas';
 
 interface Chunk {
   lod: number;
@@ -58,6 +58,7 @@ export const createCityView: CreateCityView = (canvas) => {
   const cam = new Camera();
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reelMode = false;
+  let sleigh: { s: number; dir: 1 | -1; yFrac: number; scale?: number } | null | undefined; // steered by a scripted reel
   let hideNewcomers = false; // a scripted reel with its own name tags
   let billboards: Billboard[] = [];
   const sim = createSimOverlay();
@@ -402,7 +403,7 @@ export const createCityView: CreateCityView = (canvas) => {
       // snowfall and Santa's sleigh: light screen-space overlays, driven by the frame time only
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       drawSnowfall(ctx, W, H, dpr, t, cam.x, cam.y, S, sky);
-      drawSleigh(ctx, W, H, dpr, t, sky, reelMode);
+      drawSleigh(ctx, W, H, dpr, t, sky, reelMode, sleigh);
     }
   }
 
@@ -893,6 +894,10 @@ export const createCityView: CreateCityView = (canvas) => {
         const oi = model?.byResident.get(id);
         return oi === undefined ? null : targetOf(model!.objs[oi]);
       },
+      tree() {
+        const o = model?.objs.find((x) => x.kind === 'xmastree');
+        return o ? targetOf(o) : null;
+      },
       landmark(kind) {
         const o = model?.objs.find((x) => x.landmark?.kind === kind);
         return o ? targetOf(o) : null;
@@ -932,6 +937,9 @@ export const createCityView: CreateCityView = (canvas) => {
         cam.zoom = f.camera.zoom;
         cam.rev++;
         hideNewcomers = !!f.noNewcomerTags;
+        sleigh = f.sleigh;
+        // the stolen-tree reel: repaint the chunks the moment the tree comes or goes
+        if (setTreeHidden(!!f.noTree)) dropAllChunks();
         const rings: number[] = [];
         for (const id of f.highlights) {
           // 'lot:<resident>' rings the empty plot nearest that resident (the next house to come)

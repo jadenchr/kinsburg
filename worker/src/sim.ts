@@ -66,7 +66,7 @@ function applyOutcome(s: SimState, kind: IncidentKind, won: boolean) {
 }
 
 /** Rewrite snapshot rows for these residents (their coins changed). */
-async function snapshot(env: Env, handles: string[], extra: D1PreparedStatement[] = []) {
+export async function snapshot(env: Env, handles: string[], extra: D1PreparedStatement[] = []) {
   if (!handles.length) {
     if (extra.length) await env.DB.batch(extra);
     return;

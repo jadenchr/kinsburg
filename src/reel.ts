@@ -23,6 +23,7 @@ import type { CityView, ReelCamera, ReelControl, ReelTarget } from './city/api';
 import { COLORS, FONTS, alpha, skyAt, type SkyState } from './theme';
 import { renderShareCard } from './ui/share';
 import { addressOf } from './ui/lookup';
+import { drawClues, drawGift } from './reel-gifts';
 import { drawCompanion, drawJadie, JADIE_HEIGHT, type CompanionPet, type JadiePose } from './reel-jadie';
 
 export interface ReelStats {
@@ -59,7 +60,7 @@ export interface KinsburgReel {
   /** a resident card PNG (data URL), optionally with fields overridden (for launch reels) */
   card(id: string, overrides?: Partial<Resident>): Promise<string>;
   /** scripted camera for the launch reels; returns targets it couldn't find */
-  setScript(s: { duration: number; keys: { t: number; target: string; zoom?: number; y?: number }[]; hours?: { t: number; h: number }[]; dark?: { id: string; until: number }[]; rings?: { id: string; from: number; to?: number }[]; labels?: ReelLabel[]; actors?: ReelActor[]; ease?: 'cubic' | 'sine'; newcomerTags?: boolean }): string[];
+  setScript(s: { duration: number; keys: { t: number; target: string; zoom?: number; y?: number }[]; hours?: { t: number; h: number }[]; dark?: { id: string; until: number }[]; rings?: { id: string; from: number; to?: number }[]; labels?: ReelLabel[]; actors?: ReelActor[]; ease?: 'cubic' | 'sine'; newcomerTags?: boolean; gifts?: ReelGift[]; sleigh?: ReelSleigh[]; noTree?: boolean; clues?: ReelClues }): string[];
   /** world position of anything the camera can aim at (a resident's home, build:<id>, open:<k>, landmark:<kind>) */
   where(id: string): { x: number; y: number } | null;
   /** every resident with their address, for choosing who to feature */
@@ -129,9 +130,18 @@ export interface ReelActor {
   /** `pet`: a companion trotting beside him from this key on (null for none) */
   keys: { t: number; at: string; dx?: number; dy?: number; pose?: JadiePose; face?: 1 | -1; pet?: CompanionPet | null }[];
   talk?: { from: number; to: number }[];
+  /** what he wears instead of the beanie */
+  hat?: 'santa';
   /** added to the animation clock (gestures, breathing), e.g. to end a looping reel on its first frame's pose */
   clock?: number;
 }
+
+/** A present dropped onto a home at `from` (Christmas reels). `dx`/`dy`: world-unit offset from the home's front step. */
+export interface ReelGift { id: string; from: number; dx?: number; dy?: number; size?: number }
+/** Santa's sleigh crossing the frame between two times: direction, height (0..1 of the frame) and size. An empty list = none. */
+/** Clues where the town-square tree was (the stolen-tree reel), each from a time in the shot. */
+export interface ReelClues { stump?: number; hooves?: number; bell?: number }
+export interface ReelSleigh { from: number; to: number; dir?: 1 | -1; y?: number; scale?: number }
 
 /** A name tag pinned above a home in a scripted reel (fades in and out, stays the same size on screen). */
 /** A tag over a home. With `num` it's a small name tag ("#12 @handle", the number in gold) for tours of many homes. */
@@ -478,11 +488,12 @@ export function startReel(city: CityView, data: CityData, params: URLSearchParam
 
   const canvas = document.getElementById('city') as HTMLCanvasElement;
   // ── scripted camera (launch reels): set with window.kinsburgReel.setScript() ──
-  let script: { duration: number; cams: { t: number; cam: ReelCamera }[]; hours: { t: number; h: number }[]; dark: { id: string; until: number }[]; rings: { id: string; from: number; to: number }[]; labels: ReelLabel[]; newcomerTags: boolean; lifts?: number[]; actors: { id: string; keys: { t: number; x: number; y: number; pose: JadiePose; face?: 1 | -1; pet?: CompanionPet | null }[]; talk: { from: number; to: number }[]; clock: number }[]; ease: 'cubic' | 'sine' } | null = null;
+  let script: { duration: number; cams: { t: number; cam: ReelCamera }[]; hours: { t: number; h: number }[]; dark: { id: string; until: number }[]; rings: { id: string; from: number; to: number }[]; labels: ReelLabel[]; gifts: ReelGift[]; sleigh?: ReelSleigh[]; noTree: boolean; clues: ReelClues; newcomerTags: boolean; lifts?: number[]; actors: { id: string; keys: { t: number; x: number; y: number; pose: JadiePose; face?: 1 | -1; pet?: CompanionPet | null }[]; talk: { from: number; to: number }[]; clock: number; hat: 'santa' | null }[]; ease: 'cubic' | 'sine' } | null = null;
   const resolveTarget = (spec: string): ReelTarget | null => {
     const id = normalise(spec);
     if (id === 'wide') return null;
     if (id === 'next') return rc.nextLot();
+    if (id === 'tree') return rc.tree();
     if (/^open:\d+$/.test(id)) return rc.nextLot(Number(id.slice(5)));
     // a point on the ground, for framing a group of homes: 'xy:<x>,<y>' in world px
     const xy = id.match(/^xy:(-?[\d.]+),(-?[\d.]+)$/);
@@ -530,6 +541,13 @@ export function startReel(city: CityView, data: CityData, params: URLSearchParam
     }
     return ks[ks.length - 1].cam;
   };
+  /** Where the sleigh is at `t`: the script's flights, or undefined to leave it to its own. */
+  const sleighAt = (t: number) => {
+    const fl = script!.sleigh;
+    if (!fl) return undefined;
+    const f = fl.find((x) => t >= x.from && t <= x.to);
+    return f ? { s: (t - f.from) / Math.max(0.01, f.to - f.from), dir: f.dir ?? (1 as const), yFrac: f.y ?? 0.14, scale: f.scale ?? 1 } : null;
+  };
   const scriptHour = (t: number): number => {
     const hs = script!.hours;
     if (!hs.length) return hourTo;
@@ -552,6 +570,8 @@ export function startReel(city: CityView, data: CityData, params: URLSearchParam
         highlights: script.rings.filter((r) => tt >= r.from && tt <= r.to).map((r) => r.id),
         dark: script.dark.filter((d) => tt < d.until).map((d) => d.id),
         noNewcomerTags: !script.newcomerTags,
+        sleigh: sleighAt(tt),
+        noTree: script.noTree,
       });
       for (const a of script.actors) {
         const p = actorAt(a, tt);
@@ -564,7 +584,29 @@ export function startReel(city: CityView, data: CityData, params: URLSearchParam
           const px = p.x - p.face * 9, py = p.y + 5;
           drawCompanion(ctx, W / 2 + (px - camera.x) * camera.zoom, H / 2 + (py - camera.y) * camera.zoom, camera.zoom, p.pet, tt + a.clock, p.face, p.pose === 'walk');
         }
-        drawJadie(ctx, W / 2 + (p.x - camera.x) * camera.zoom, H / 2 + (p.y - camera.y) * camera.zoom, camera.zoom, p.pose, tt + a.clock, p.face, talk);
+        drawJadie(ctx, W / 2 + (p.x - camera.x) * camera.zoom, H / 2 + (p.y - camera.y) * camera.zoom, camera.zoom, p.pose, tt + a.clock, p.face, talk, a.hat);
+        ctx.restore();
+      }
+      if (script.noTree && Object.keys(script.clues).length) {
+        const p = rc.tree();
+        if (p) {
+          const ctx = canvas.getContext('2d')!;
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          drawClues(ctx, W / 2 + (p.x - camera.x) * camera.zoom, H / 2 + (p.y - camera.y) * camera.zoom, camera.zoom, tt, script.clues);
+          ctx.restore();
+        }
+      }
+      if (script.gifts.length) {
+        const ctx = canvas.getContext('2d')!;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        // back to front, so nearer presents overlap the ones behind
+        const drops = script.gifts.map((g, i) => ({ g, i, p: resolveTarget(g.id) })).filter((d) => d.p).sort((a, b) => a.p!.y - b.p!.y);
+        for (const { g, i, p } of drops) {
+          const x = p!.x + (g.dx ?? -15), y = p!.y + (g.dy ?? 20);
+          drawGift(ctx, W / 2 + (x - camera.x) * camera.zoom, H / 2 + (y - camera.y) * camera.zoom, Math.max(13 * (W / 1080), (g.size ?? 13) * camera.zoom), tt - g.from, i);
+        }
         ctx.restore();
       }
       if (script.labels.length) {
@@ -612,6 +654,7 @@ export function startReel(city: CityView, data: CityData, params: URLSearchParam
         id: a.id,
         talk: a.talk ?? [],
         clock: a.clock ?? 0,
+        hat: a.hat ?? null,
         keys: a.keys.map((k) => {
           const tg = resolveTarget(k.at);
           if (!tg) missingActors.push(k.at);
@@ -642,6 +685,10 @@ export function startReel(city: CityView, data: CityData, params: URLSearchParam
         dark: (s.dark ?? []).map((d) => ({ id: normalise(d.id), until: d.until })),
         rings: (s.rings ?? []).map((r) => ({ id: normalise(r.id), from: r.from, to: r.to ?? 1e9 })),
         labels: (s.labels ?? []).map((l) => ({ ...l, id: normalise(l.id) })),
+        gifts: (s.gifts ?? []).map((g) => ({ ...g, id: normalise(g.id) })),
+        sleigh: s.sleigh,
+        noTree: !!s.noTree,
+        clues: s.clues ?? {},
         // the map's own newcomer tags: kept unless the reel draws its own name tags or turns them off
         newcomerTags: s.newcomerTags ?? !(s.labels ?? []).length,
         actors,

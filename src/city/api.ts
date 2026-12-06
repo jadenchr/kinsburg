@@ -113,6 +113,10 @@ export interface ReelFrame {
   highlights: string[];
   /** resident ids drawn with every light off (an empty-looking home at night) */
   dark?: string[];
+  /** Santa's sleigh in this frame (Christmas only): where it is, or null for none. Left out: its own flights. */
+  sleigh?: { s: number; dir: 1 | -1; yFrac: number; scale?: number } | null;
+  /** hide the town-square Christmas tree (a reel where it's been stolen) */
+  noTree?: boolean;
   /** leave out the map's own "@handle" tags over newcomers (the reel draws its own name tags) */
   noNewcomerTags?: boolean;
 }
@@ -136,6 +140,8 @@ export interface ReelControl {
   nextLot(k?: number): ReelTarget | null;
   /** Where a landmark is (by Landmark.kind, e.g. 'townhall'), or null. */
   landmark(kind: string): ReelTarget | null;
+  /** The town-square Christmas tree (Christmas only), or null. */
+  tree(): ReelTarget | null;
   /** A build by id, or the highest id with 'latest'; null if there is none or it has no site. */
   build(id: number | 'latest'): ReelTarget | null;
   /** A hidden spot, 0-based. */
