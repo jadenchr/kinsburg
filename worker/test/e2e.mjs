@@ -288,14 +288,14 @@ try {
   await runSchedules();
   ({ data } = await loadCity());
   ok(data.residents.length === 54, 'second poll adds nobody (comments remembered)', data.residents.length);
-  ok(replyHits.length === 2 && replyHits[0].message.includes('\n') && /@(new_person1|second\.person|third_person)\b/.test(replyHits[0].message) && replyHits[0].message.split('\n')[0].replace(/@\S+/, '') !== replyHits[1].message.split('\n')[0].replace(/@\S+/, ''), 'two-line welcomes greeting them by @username, a different one each time; Instagram blocks the second', replyHits);
+  ok(replyHits.length === 3 && replyHits[0].message.includes('\n') && /@(new_person1|second\.person|third_person)\b/.test(replyHits[0].message) && replyHits[0].message.split('\n')[0].replace(/@\S+/, '') !== replyHits[1].message.split('\n')[0].replace(/@\S+/, ''), 'two-line welcomes greeting them by @username, a different one each time; two refusals back to back (an earlier one with replies since does not count) pause replies', replyHits);
   let pace = (await (await admin('/admin/replies', { dryRun: true })).json()).pace;
   ok(!!pace?.pausedUntil && pace.lastPauseHours === 6, 'a comment block pauses replies for 6 hours', pace);
-  ok(replyHits.length === 2, 'no reply attempts while paused (the second poll stayed quiet)', replyHits.length);
+  ok(replyHits.length === 3, 'no reply attempts while paused (the second poll stayed quiet)', replyHits.length);
   r = await admin('/admin/replies', { max: 5 });
-  ok(replyHits.length === 2 && (await r.json()).missed.replied === 0, 'the admin catch-up also respects the pause', replyHits.length);
+  ok(replyHits.length === 3 && (await r.json()).missed.replied === 0, 'the admin catch-up also respects the pause', replyHits.length);
   r = await admin('/admin/reply', { commentId: '1234567', message: 'Welcome!' });
-  ok(/paused/.test((await r.json()).error ?? '') && replyHits.length === 2, 'a hand-picked reply also waits out the pause');
+  ok(/paused/.test((await r.json()).error ?? '') && replyHits.length === 3, 'a hand-picked reply also waits out the pause');
   ok(queuedSent.length === 5 && queuedSent[4].comment === '9990005', 'the check sends queued replies first, before welcomes', queuedSent.map((x) => x.comment));
   await admin('/admin/reply', { commentId: '9990007', message: 'During the block', queue: true });
   await new Promise((res) => setTimeout(res, 1100));

@@ -840,7 +840,11 @@ export async function commentRefused(env: Env, commentId: string, err: unknown):
   // Both comments of a "block" go to the back of the queue, so the same two can never stall the
   // front of it again: after the pause, fresh comments are tried first.
   const toBack = (id: string) => db.prepare(`UPDATE reply_queue SET created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE comment_id = ?1 AND status = 'queued'`).bind(id);
-  if (prevId && prevId !== commentId && Date.now() - Number(prevAt) < 3 * 3600_000) {
+  // A block is two different comments refused back to back: no reply went through in between.
+  // Two refusals hours apart with replies flowing between them are just two comments that can't
+  // take a reply.
+  const noneSince = Number(m.reply_ok_at ?? 0) < Number(prevAt);
+  if (prevId && prevId !== commentId && noneSince && Date.now() - Number(prevAt) < 3 * 3600_000) {
     await db.batch([...unmark(prevId), toBack(prevId), toBack(commentId), remember, setLast(''), eventStmt(env, 'reply_refused', null, { comment: commentId, also: prevId, verdict: 'account block' })]);
     await pauseReplies(env, err);
     return 'paused';
