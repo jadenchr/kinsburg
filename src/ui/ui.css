@@ -450,6 +450,12 @@ dialog.kb-town[open] { display: flex; flex-direction: column; gap: 8px; animatio
 .kb-founders { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; font-weight: 600; }
 .kb-handle-btn { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
 .kb-handle-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 15px; }
+.kb-gift-btn { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
+.kb-gifts { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 2px; font-size: 15px; }
+.kb-gifts .kb-gift-btn { font-size: 15px; }
+.kb-gifts .kb-town-note { margin-top: -4px; }
+.kb-gifts .kb-town-note .kb-gift-btn { min-height: 28px; font-size: 14px; font-weight: 600; }
+.kb-fact-gift { padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--kb-primary) 16%, transparent); font-weight: 600; }
 .kb-mayor-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .kb-mayor-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--gold) 30%, transparent); border: 1px solid var(--gold); }
 .kb-mayor-badge .kb-icon { color: var(--gold); }

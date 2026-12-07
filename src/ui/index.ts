@@ -17,7 +17,27 @@ import { SERVICE_STAFF } from '../../shared/city-layout.mjs';
 import { INCIDENTS } from '../../shared/sim.mjs';
 
 /** How each building is described, and the comment that gets you a job there. */
-const BUILDING_COPY: Record<Exclude<BuildingRef['kind'], 'townhall'>, { what: string; command: string }> = {
+type GiftKind = 'airport' | 'stadium' | 'fort' | 'church' | 'station';
+const isGift = (k: BuildingRef['kind']): k is GiftKind => k === 'airport' || k === 'stadium' || k === 'fort' || k === 'church' || k === 'station';
+
+/** The Christmas gifts to the town: what each one is, in a line, for its card. */
+const GIFT_COPY: Record<GiftKind, { what: string; line: (b: BuildingRef) => string }> = {
+  airport: { what: 'Airport', line: () => "Terminal, control tower, hangar and a long runway: Kinsburg's gateway to the world." },
+  stadium: { what: 'Stadium', line: () => 'Home of Kinsburg FC. Match days, concerts and a seat for everyone.' },
+  fort: { what: 'Fort', line: () => 'Old stone walls, a flag on the tower and the best view over the town. Come and explore.' },
+  church: { what: 'Church', line: () => 'Open to everyone. Christmas services all December.' },
+  station: {
+    what: 'Railway station',
+    line: (b) =>
+      b.id === 'station-stadium' ? 'Get off here for Kinsburg Stadium and Fort Kinsburg. Trains run both ways, all day and all night.'
+      : b.id === 'station-airport' ? 'Change here for Kinsburg International Airport. Trains run both ways, all day and all night.'
+      : b.id === 'station-east' ? 'The stop for the east side of town. Trains run both ways, all day and all night.'
+      : 'The stop for the west side of town. Trains run both ways, all day and all night.',
+  },
+};
+const GIFT_NOTE = 'A Christmas gift to Kinsburg, free for every resident.';
+
+const BUILDING_COPY: Record<Exclude<BuildingRef['kind'], 'townhall' | GiftKind>, { what: string; command: string }> = {
   hospital: { what: 'Hospital', command: 'JOB DOCTOR or JOB NURSE' },
   school: { what: 'School', command: 'JOB TEACHER' },
   library: { what: 'Library', command: 'JOB LIBRARIAN' },
@@ -47,6 +67,7 @@ export const createUI: CreateUI = (root) => {
   let sky: SkyState = skyAt(new Date());
   let current: { resident: Resident; data: CityData } | null = null;
   const searchCbs: ((q: string) => void)[] = [];
+  const landmarkCbs: ((id: string) => void)[] = [];
   const closedCbs: (() => void)[] = [];
 
   root.style.setProperty('--kb-font-display', FONTS.display);
@@ -173,6 +194,11 @@ export const createUI: CreateUI = (root) => {
     town.close();
     searchCbs.forEach((cb) => cb(handle));
   });
+  // the Christmas gifts list in the town hall: fly the camera there, with the panel out of the way
+  town.onGoto((id) => {
+    town.close();
+    landmarkCbs.forEach((cb) => cb(id));
+  });
   townBtn.addEventListener('click', () => openTown());
   town.onClosed(() => {
     root.classList.remove('kb-town-open');
@@ -294,8 +320,26 @@ export const createUI: CreateUI = (root) => {
 
   const detectDemo = (s: CityStats) => setDemo(s.demo);
 
+  /** Card for one of the Christmas gifts: what it is and that it is free for everyone. */
+  function fillGift(b: BuildingRef, gift: (typeof GIFT_COPY)[GiftKind]) {
+    cardTitle.textContent = b.name;
+    cardNumber.textContent = gift.what;
+    facts.replaceChildren();
+    const gl = el('li', { class: 'kb-fact kb-fact-gift' });
+    gl.append(document.createTextNode(`🎄 ${GIFT_NOTE}`));
+    const info = el('li', { class: 'kb-fact' }, b.kind === 'station' ? ICONS.train : ICONS.pin);
+    info.append(document.createTextNode(gift.line(b)));
+    facts.append(gl, info);
+    buildingNote.replaceChildren();
+    cardMode(false);
+    staff.replaceChildren();
+    staff.hidden = true;
+    buildingNote.hidden = true;
+  }
+
   function fillBuilding(b: BuildingRef, data: CityData) {
     if (b.kind === 'townhall') return;
+    if (isGift(b.kind)) return fillGift(b, GIFT_COPY[b.kind]);
     const copy = BUILDING_COPY[b.kind];
     cardTitle.textContent = b.name;
     cardNumber.textContent = copy.what;
@@ -558,6 +602,9 @@ export const createUI: CreateUI = (root) => {
     },
     onSearch(cb) {
       searchCbs.push(cb);
+    },
+    onFocusLandmark(cb) {
+      landmarkCbs.push(cb);
     },
     onCardClosed(cb) {
       closedCbs.push(cb);

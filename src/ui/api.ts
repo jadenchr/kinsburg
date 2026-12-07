@@ -39,6 +39,8 @@ export interface AppUI {
   showNotFound(handle: string, account: string): void;
   /** User submitted a search (raw text as typed). */
   onSearch(cb: (query: string) => void): void;
+  /** A place in the town hall's Christmas gifts list was chosen: its landmark or station id. */
+  onFocusLandmark(cb: (id: string) => void): void;
   /** Mayor, votes, sponsors and perk links for the town hall panel and the card. */
   setTown(town: TownInfo, data: CityData): void;
   /** Open the town hall panel, optionally at a section. */

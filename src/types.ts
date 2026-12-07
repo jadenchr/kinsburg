@@ -108,7 +108,16 @@ export interface Plot {
 /** A city service on a civic lot. */
 export type ServiceKind = 'hospital' | 'school' | 'vet' | 'library';
 
-export type LandmarkKind = 'townhall' | 'fountain' | 'monument' | 'lighthouse' | 'windmill' | 'market' | 'police' | 'firestation';
+export type LandmarkKind =
+  | 'townhall' | 'fountain' | 'monument' | 'lighthouse' | 'windmill' | 'market' | 'police' | 'firestation'
+  // Christmas 2026 gifts: the airport, the stadium, Fort Kinsburg, churches
+  | 'terminal' | 'controltower' | 'hangar' | 'runway' | 'stadium' | 'base' | 'church';
+
+/** The elevated railway: a loop of corner points (tile coords, on arterial roads) and its stations. */
+export interface Railway {
+  loop: [number, number][];
+  stations: { id: string; name: string; x: number; y: number }[];
+}
 
 export interface Landmark {
   id: string;
@@ -134,6 +143,8 @@ export interface CityData {
   streets: Street[];
   plots: Plot[];
   landmarks: Landmark[];
+  /** the elevated railway (missing in data built before it existed) */
+  rail?: Railway;
   residents: Resident[];
   /** true while the city is filled with generated demo residents. */
   demo: boolean;

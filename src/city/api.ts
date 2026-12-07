@@ -57,6 +57,11 @@ export interface CityView {
   setSky(sky: SkyState): void;
   /** Smoothly pan + zoom to a resident's home and highlight it. */
   focusResident(id: string): void;
+  /**
+   * Smoothly pan + zoom to a Christmas-gift landmark by its landmark id ('airport', 'stadium', 'fort',
+   * 'church-st-nicholas'…), a station id ('station-east'…) or 'railway' (the first station).
+   */
+  focusLandmark(id: string): void;
   /** Remove the highlight (e.g. when the card closes). */
   clearHighlight(): void;
   /**
@@ -86,8 +91,14 @@ export interface CityView {
 
 /** A tapped city building. kind is a civic service or a landmark kind. */
 export interface BuildingRef {
-  kind: 'hospital' | 'school' | 'vet' | 'library' | 'police' | 'firestation' | 'townhall';
+  kind:
+    | 'hospital' | 'school' | 'vet' | 'library' | 'police' | 'firestation' | 'townhall'
+    // Christmas gifts to the town: the airport (terminal, tower, hangar and runway are one card), the
+    // stadium, Fort Kinsburg, the churches and the railway stations
+    | 'airport' | 'stadium' | 'fort' | 'church' | 'station';
   name: string;
+  /** landmark or station id, for the buildings that are not the only one of their kind */
+  id?: string;
 }
 
 export interface Billboard {

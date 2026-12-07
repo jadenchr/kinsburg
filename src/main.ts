@@ -161,6 +161,7 @@ async function start() {
     url.searchParams.delete('r');
     history.replaceState(null, '', url);
   });
+  ui.onFocusLandmark((id) => city.focusLandmark(id));
   ui.onSearch((q) => {
     const id = normalise(q);
     if (!id) return;

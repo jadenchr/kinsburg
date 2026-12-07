@@ -9,6 +9,7 @@ import type { BuildInfo, Hold } from './api';
 import { BUILD_HEIGHT, BUILD_SCALE } from './builds';
 import { christmasOn } from '../season';
 import { TREE_HEIGHT, TREE_REACH, pickTreeTile } from './xmas';
+import { addRail, type RailPart } from './rail';
 
 export const T_GRASS = 0;
 export const T_ROAD = 1;
@@ -31,7 +32,7 @@ const CODE: Record<string, number> = {
   [TILE.sand]: T_SAND,
 };
 
-export type ObjKind = 'house' | 'lot' | 'shop' | 'civic' | 'landmark' | 'trees' | 'bush' | 'lamp' | 'build' | 'secret' | 'xmastree';
+export type ObjKind = 'house' | 'lot' | 'shop' | 'civic' | 'landmark' | 'trees' | 'bush' | 'lamp' | 'build' | 'secret' | 'xmastree' | 'rail';
 
 export interface Obj {
   kind: ObjKind;
@@ -49,6 +50,8 @@ export interface Obj {
   plot?: Plot;
   resident?: Resident;
   landmark?: Landmark;
+  /** a piece of the elevated railway (kind 'rail') */
+  rail?: RailPart;
   /** a request the city built (kind 'build') */
   build?: BuildInfo;
   /** a hidden spot (kind 'secret') */
@@ -76,6 +79,13 @@ export const LANDMARK_HEIGHT: Record<Landmark['kind'], number> = {
   market: 44,
   police: 52,
   firestation: 82,
+  terminal: 70,
+  controltower: 160,
+  hangar: 70,
+  runway: 30,
+  stadium: 100,
+  base: 80,
+  church: 150,
 };
 
 export interface Model {
@@ -222,12 +232,15 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
     if (spot) add({ kind: 'xmastree', x: spot.x, y: spot.y, w: 1, h: 1, seed: (spot.x * 73856093) ^ (spot.y * 19349663), height: TREE_HEIGHT, reach: TREE_REACH }, true);
   }
 
+  // the elevated railway: one object per tile, depth-sorted with the buildings (see rail.ts)
+  const railTiles = addRail(data, W, H, occ, add);
+
   // trees, bushes and lamps on free tiles
   const lampList: number[] = [];
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      if (occ[i] >= 0) continue;
+      if (occ[i] >= 0 || railTiles.has(i)) continue;
       const t = tile[i];
       if (t === T_TREES) add({ kind: 'trees', x, y, w: 1, h: 1, seed: hash(x, y, 21) * 1e6, height: 52, reach: 6 }, false);
       else if (t === T_PARK && hash(x, y, 5) < 0.22) add({ kind: 'bush', x, y, w: 1, h: 1, seed: hash(x, y, 23) * 1e6, height: 26, reach: 4 }, false);
@@ -312,7 +325,7 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
   let maxHeight = 0;
   objs.forEach((o, i) => {
     if (o.resident) byResident.set(o.resident.id, i);
-    if (o.landmark && (o.landmark.kind === 'windmill' || o.landmark.kind === 'lighthouse' || o.landmark.kind === 'fountain' || o.landmark.kind === 'police')) animated.push(i);
+    if (o.landmark && (o.landmark.kind === 'windmill' || o.landmark.kind === 'lighthouse' || o.landmark.kind === 'fountain' || o.landmark.kind === 'police' || o.landmark.kind === 'runway' || o.landmark.kind === 'controltower' || o.landmark.kind === 'stadium' || o.landmark.kind === 'base')) animated.push(i);
     maxHeight = Math.max(maxHeight, o.height);
   });
 

@@ -19,12 +19,13 @@ import { COLORS, FONTS, alpha, mix, type SkyState } from '../theme';
 import { Camera, attachInput } from './camera';
 import { drawGround, eachTile, makeLook, type Look, type Region } from './ground';
 import { HH, HW, hash } from './iso';
-import { buildModel, type Extras, type Model, type Obj } from './model';
+import { LANDMARK_HEIGHT, buildModel, type Extras, type Model, type Obj } from './model';
 import { drawAnimated, drawEntry, projFor } from './objects';
 import { drawRing } from './house';
 import { createSimOverlay } from './sim-overlay';
 import { createPoliticsOverlay } from './politics-overlay';
 import { createNewcomersOverlay } from './newcomers-overlay';
+import { createTrains, drawRailPart, railTarget, stationAt } from './rail';
 import { christmasOn } from '../season';
 import { drawSleigh, drawSnowfall, drawTwinkle, setTreeHidden } from './xmas';
 
@@ -45,7 +46,7 @@ interface Chunk {
 
 const MAX_CHUNK_PX = 40e6;
 const FRAME_BUDGET_MS = 7;
-const HIT_MASS: Record<string, number> = { townhall: 48, fountain: 18, market: 34, monument: 16, lighthouse: 24, windmill: 64, police: 40, firestation: 44 };
+const HIT_MASS: Record<string, number> = { townhall: 48, fountain: 18, market: 34, monument: 16, lighthouse: 24, windmill: 64, police: 40, firestation: 44, terminal: 50, controltower: 60, hangar: 50, runway: 4, stadium: 60, base: 40, church: 60 };
 
 const tilesPer = (lod: number) => Math.max(2, Math.min(64, Math.round(16 / lod)));
 const detailFor = (scale: number) => (scale >= 0.9 ? 2 : scale >= 0.4 ? 1 : 0);
@@ -64,6 +65,7 @@ export const createCityView: CreateCityView = (canvas) => {
   const sim = createSimOverlay();
   const politics = createPoliticsOverlay();
   const newcomers = createNewcomersOverlay();
+  const trains = createTrains();
   const reduced = () => !reelMode && motionQuery.matches;
   motionQuery.addEventListener?.('change', onMotion);
 
@@ -259,7 +261,11 @@ export const createCityView: CreateCityView = (canvas) => {
     const m = model!;
     const lk = look!;
     eachTile(m, r, (_x, _y, i) => {
-      for (let k = m.entryStart[i]; k < m.entryStart[i + 1]; k++) drawEntry(g, m.objs[m.entryList[k]], lk, detail);
+      for (let k = m.entryStart[i]; k < m.entryStart[i + 1]; k++) {
+        const o = m.objs[m.entryList[k]];
+        if (o.kind === 'rail') drawRailPart(g, o, lk, detail);
+        else drawEntry(g, o, lk, detail);
+      }
     });
   }
 
@@ -397,6 +403,8 @@ export const createCityView: CreateCityView = (canvas) => {
       sim.draw(ctx, sky, t, S, v, opts);
       politics.draw(ctx, sky, t, S, v, opts);
       if (!hideNewcomers) newcomers.draw(ctx, sky, t, S, v, opts);
+      // the trains: above the cars, with only the buildings and station canopies in front repainted over them
+      trains.draw(ctx, sky, t, S, v, { reel: reelMode, still: reduced(), front: trainFront });
     }
     for (const i of rings) drawHighlight(m.objs[i], ringMs, S);
     if (christmasOn() && !reduced()) {
@@ -405,6 +413,32 @@ export const createCityView: CreateCityView = (canvas) => {
       drawSnowfall(ctx, W, H, dpr, t, cam.x, cam.y, S, sky);
       drawSleigh(ctx, W, H, dpr, t, sky, reelMode, sleigh);
     }
+  }
+
+  /**
+   * Repaint what stands in front of a train car on tile (tx, ty): every building and tree in front, and
+   * the station canopies, but not the flat viaduct deck (the train stands on it).
+   */
+  function trainFront(tx: number, ty: number, cx: number, cy: number, hw: number, hh: number) {
+    const m = model;
+    const lk = look;
+    if (!m || !lk) return;
+    const detail = Math.max(1, detailFor(cam.zoom * dpr));
+    const s0 = tx + ty;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx - hw, cy - hh, hw * 2, hh * 2);
+    ctx.clip();
+    const r: Region = { x0: tx - 8, y0: ty - 8, x1: tx + 16, y1: ty + 16, dMin: tx - ty - 4, dMax: tx - ty + 4, sMin: s0, sMax: s0 + 8 };
+    eachTile(m, r, (x, y, i) => {
+      for (let k = m.entryStart[i]; k < m.entryStart[i + 1]; k++) {
+        const o = m.objs[m.entryList[k]];
+        if (o.kind === 'rail') {
+          if (o.rail!.part === 'top' && (x + y > s0 || x >= tx)) drawRailPart(ctx, o, lk, detail);
+        } else if (x + y > s0 || x > tx) drawEntry(ctx, o, lk, detail);
+      }
+    });
+    ctx.restore();
   }
 
   /** Sparkles on found secrets, hearts between besties. */
@@ -602,6 +636,11 @@ export const createCityView: CreateCityView = (canvas) => {
     if (o.kind === 'civic' && o.plot?.service) return { kind: o.plot.service, name: o.plot.name ?? 'City building' };
     const k = o.landmark?.kind;
     if (k === 'police' || k === 'firestation' || k === 'townhall') return { kind: k, name: o.landmark!.name };
+    // Christmas gifts: terminal, tower, hangar and runway are one airport
+    if (k === 'terminal' || k === 'controltower' || k === 'hangar' || k === 'runway') return { kind: 'airport', name: 'Kinsburg International Airport', id: 'airport' };
+    if (k === 'stadium') return { kind: 'stadium', name: o.landmark!.name, id: o.landmark!.id };
+    if (k === 'base') return { kind: 'fort', name: o.landmark!.name, id: o.landmark!.id };
+    if (k === 'church') return { kind: 'church', name: o.landmark!.name, id: o.landmark!.id };
     return null;
   }
 
@@ -647,6 +686,9 @@ export const createCityView: CreateCityView = (canvas) => {
   let detachInput = attachInput(canvas, cam, {
     tap(sx, sy) {
       const o = pick(sx, sy);
+      // a station, unless a building stands in front of it
+      const stn = cityData && model ? stationAt(cityData, cam.toWorldX(sx), cam.toWorldY(sy)) : null;
+      if (stn && (!o || o.depth <= stn.depth)) return buildingCb({ kind: 'station', name: stn.name, id: stn.id });
       if (o?.kind === 'build' && o.build) return buildCb(o.build);
       if (o?.kind === 'secret' && o.secret) return secretCb({ index: o.secret.index, name: o.secret.name });
       if (o?.kind === 'lot' && o.hold) return holdCb(o.hold);
@@ -705,6 +747,7 @@ export const createCityView: CreateCityView = (canvas) => {
       dropAllChunks();
       cityData = data;
       model = buildModel(data, extras);
+      trains.setData(data);
       sim.setModel(model);
       politics.setModel(model);
       newcomers.setModel(model);
@@ -736,6 +779,28 @@ export const createCityView: CreateCityView = (canvas) => {
       dirty = true;
     },
     focusResident: focus,
+    focusLandmark(id) {
+      if (!model || !cityData) return;
+      const lm = cityData.landmarks.find((l) => l.id === id);
+      let cx: number, cy: number, h: number, size: number;
+      if (lm) {
+        const gx = lm.x + lm.w / 2, gy = lm.y + lm.h / 2;
+        cx = (gx - gy) * HW;
+        cy = (gx + gy) * HH;
+        h = LANDMARK_HEIGHT[lm.kind] ?? 60;
+        size = lm.w + lm.h;
+      } else {
+        const t = railTarget(cityData, id);
+        if (!t) return;
+        cx = t.x; cy = t.y; h = t.height; size = t.size * 2;
+      }
+      // frame the whole site: wide ones (the fort, the runway) need more room than a tower
+      const fit = (cam.vw * 0.8) / Math.max(200, size * HW + 160);
+      const z = Math.max(0.5, Math.min(1.3, fit));
+      cam.flyTo(cx, cy - h * 0.4, cam.vw / 2, cam.vh * 0.42, z, reduced() ? 0 : 900, performance.now());
+      highlight = -1;
+      dirty = true;
+    },
     setExtras(builds, holds) {
       const key = (e: Extras) => e.builds.map((b) => `${b.id}:${b.kind}`).join() + '|' + e.holds.map((h) => h.number).join();
       const next: Extras = { builds: [...builds], holds: [...holds] };
@@ -899,8 +964,11 @@ export const createCityView: CreateCityView = (canvas) => {
         return o ? targetOf(o) : null;
       },
       landmark(kind) {
-        const o = model?.objs.find((x) => x.landmark?.kind === kind);
-        return o ? targetOf(o) : null;
+        const o = model?.objs.find((x) => x.landmark?.kind === kind || x.landmark?.id === kind);
+        if (o) return targetOf(o);
+        // a station ('station-east') or 'railway'
+        const t = cityData ? railTarget(cityData, kind) : null;
+        return t ?? null;
       },
       build(id) {
         if (!model) return null;

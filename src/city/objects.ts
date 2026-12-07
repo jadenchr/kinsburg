@@ -9,6 +9,7 @@ import type { Look } from './ground';
 import type { Obj } from './model';
 import { drawBuild, drawHoldSign, drawSecret } from './builds';
 import { isTreeHidden, drawLights, drawTree, setSnowSky, snowFace, snowMat, snowTop, xmasOn } from './xmas';
+import { animBase, animRunway, animStadium, animTower, drawBase, drawChurch, drawControlTower, drawHangar, drawRunway, drawStadium, drawTerminal } from './gifts';
 import { drawFireStation, drawHospital, drawPet, drawPoliceStation, drawSchool, drawStationLights, drawVet, hipRoof, windowRow } from './services';
 
 const TAU = Math.PI * 2;
@@ -338,6 +339,13 @@ function drawLandmark(ctx: CanvasRenderingContext2D, o: Obj, look: Look, detail:
     case 'windmill': return windmill(ctx, o, look.sky, detail);
     case 'police': return drawPoliceStation(ctx, o, look.sky, detail);
     case 'firestation': return drawFireStation(ctx, o, look.sky, detail);
+    case 'terminal': return drawTerminal(ctx, o, look.sky, detail);
+    case 'controltower': return drawControlTower(ctx, o, look.sky, detail);
+    case 'hangar': return drawHangar(ctx, o, look.sky, detail);
+    case 'runway': return drawRunway(ctx, o, look.sky, detail);
+    case 'stadium': return drawStadium(ctx, o, look.sky, detail);
+    case 'base': return drawBase(ctx, o, look.sky, detail);
+    case 'church': return drawChurch(ctx, o, look.sky, detail);
   }
 }
 
@@ -654,6 +662,14 @@ export function drawAnimated(ctx: CanvasRenderingContext2D, o: Obj, sky: SkyStat
   switch (o.landmark?.kind) {
     case 'police':
       return drawStationLights(ctx, o, sky, t);
+    case 'runway':
+      return animRunway(ctx, o, sky, t, scale);
+    case 'controltower':
+      return animTower(ctx, o, sky, t, scale);
+    case 'stadium':
+      return animStadium(ctx, o, sky, t, scale);
+    case 'base':
+      return animBase(ctx, o, sky, t, scale);
     case 'windmill': {
       const hx = projX(p, 0, 0.42);
       const hy = projY(p, 0, 0.42, WINDMILL_HUB_Z);

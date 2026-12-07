@@ -417,6 +417,49 @@ function genLake(L, rng, cx, cy) {
   addShops(L, rng, 0.03);
 }
 
+// ---------------------------------------------------------------- reserved land (Christmas 2026)
+
+/**
+ * Two second-ring chunks are never neighbourhoods: the airport (south) and the district with the
+ * stadium, Fort Kinsburg and two churches (north). Skipping them in the unlock order only changes
+ * which chunk the ~900th resident onward moves into; everyone who lived here when they were added
+ * (207 people) keeps their exact plot. Ring 2 is always inside the map window so they show.
+ */
+const RESERVED = { '0,2': 'airport', '0,-2': 'district' };
+export const isReservedChunk = (cx, cy) => Object.prototype.hasOwnProperty.call(RESERVED, cx + ',' + cy);
+
+function genReserved(seed, cx, cy) {
+  const L = newLocal();
+  const rng = rngFrom(seed, 'reserved', cx, cy);
+  const kind = RESERVED[cx + ',' + cy];
+  // grass with a few trees around the edges; plaza (paving) under buildings and aprons
+  for (let y = 1; y < P; y++) for (let x = 1; x < P; x++) {
+    const edge = x <= 1 || y <= 1 || x >= P - 1 || y >= P - 1;
+    L.t[li(x, y)] = edge && rng() < 0.35 ? C.t : C.g;
+  }
+  const pave = (x, y, w, h) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) L.t[li(xx, yy)] = C.z; };
+  const green = (x, y, w, h) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) L.t[li(xx, yy)] = C.g; };
+  const lm = (id, name, k, x, y, w, h) => L.landmarks.push({ id, name, kind: k, lx: x, ly: y, w, h });
+  if (kind === 'airport') {
+    pave(2, 3, 16, 9); // terminal forecourt, apron and taxiway
+    green(2, 12, 16, 7);
+    lm('airport', 'Kinsburg International Airport', 'terminal', 4, 4, 6, 3);
+    lm('control-tower', 'Control Tower', 'controltower', 11, 4, 1, 1);
+    lm('hangar', 'Hangar 1', 'hangar', 13, 3, 4, 3);
+    lm('runway', 'Runway 09/27', 'runway', 2, 13, 16, 3);
+  } else {
+    pave(2, 2, 7, 6);
+    pave(11, 2, 8, 8);
+    pave(2, 11, 4, 5);
+    pave(13, 12, 4, 5);
+    lm('stadium', 'Kinsburg Stadium', 'stadium', 2, 2, 7, 6);
+    lm('fort', 'Fort Kinsburg', 'base', 11, 2, 8, 8);
+    lm('church-st-nicholas', 'St. Nicholas Church', 'church', 3, 12, 2, 3);
+    lm('church-holy-trinity', 'Holy Trinity Church', 'church', 14, 13, 2, 3);
+  }
+  return L;
+}
+
 /** Generate one unlocked chunk in local coordinates. Depends only on seed + chunk coords. */
 function genChunk(seed, cx, cy, kind, aveY) {
   const L = newLocal();
@@ -506,6 +549,7 @@ export function buildCity({ seed = 'kinsburg', capacity = 100 } = {}) {
   const unlocked = [];
   let houses = 0;
   for (const [cx, cy] of chunkOrder(seed)) {
+    if (isReservedChunk(cx, cy)) continue;
     const kind = cx === 0 && cy === 0 ? 'centre' : cx === lake[0] && cy === lake[1] ? 'lake' : 'hood';
     const L = genChunk(seed, cx, cy, kind, aveY);
     L.cx = cx; L.cy = cy; L.kind = kind;
@@ -517,8 +561,10 @@ export function buildCity({ seed = 'kinsburg', capacity = 100 } = {}) {
   }
   let R = 1;
   for (const L of unlocked) R = Math.max(R, Math.abs(L.cx), Math.abs(L.cy));
-  const xmin = -(R * P + HP) - MARGIN, ymin = xmin;
-  const width = (2 * R + 1) * P + 1 + 2 * MARGIN, height = width;
+  // the map always reaches ring 2, where the reserved airport and district chunks are
+  const RW = Math.max(R, 2);
+  const xmin = -(RW * P + HP) - MARGIN, ymin = xmin;
+  const width = (2 * RW + 1) * P + 1 + 2 * MARGIN, height = width;
   const tiles = new Uint8Array(width * height).fill(C.g);
   const streetOf = new Int32Array(width * height).fill(-1);
   const occ = new Uint8Array(width * height);
@@ -542,8 +588,8 @@ export function buildCity({ seed = 'kinsburg', capacity = 100 } = {}) {
   }
 
   // 3. Countryside around and between neighbourhoods.
-  for (let cy = -R - 1; cy <= R + 1; cy++) for (let cx = -R - 1; cx <= R + 1; cx++) {
-    if (isUnlocked.has(cx + ',' + cy)) continue;
+  for (let cy = -RW - 1; cy <= RW + 1; cy++) for (let cx = -RW - 1; cx <= RW + 1; cx++) {
+    if (isUnlocked.has(cx + ',' + cy) || isReservedChunk(cx, cy)) continue;
     const isWm = windmill && windmill[0] === cx && windmill[1] === cy;
     const t = genCountry(seed, cx, cy, isWm ? 'windmill' : null);
     const x0 = cx * P - HP, y0 = cy * P - HP;
@@ -646,6 +692,34 @@ export function buildCity({ seed = 'kinsburg', capacity = 100 } = {}) {
     }
   }
 
+  // 5b. Reserved land, after every neighbourhood so no street id or plot id depends on it.
+  for (const key of Object.keys(RESERVED)) {
+    const [cx, cy] = key.split(',').map(Number);
+    const L = genReserved(seed, cx, cy);
+    const x0 = cx * P - HP, y0 = cy * P - HP;
+    for (let ly = 1; ly < P; ly++) for (let lx = 1; lx < P; lx++) {
+      const x = x0 + lx, y = y0 + ly;
+      if (inMap(x, y)) tiles[mi(x, y)] = L.t[li(lx, ly)];
+    }
+    for (const lm of L.landmarks) {
+      landmarks.push({ id: lm.id, name: lm.name, kind: lm.kind, x: x0 + lm.lx, y: y0 + lm.ly, w: lm.w, h: lm.h });
+      for (let yy = 0; yy < lm.h; yy++) for (let xx = 0; xx < lm.w; xx++) occ[mi(x0 + lm.lx + xx, y0 + lm.ly + yy)] = 1;
+    }
+  }
+
+  // Railway: an elevated loop over the ring-1 arterial roads (chunk borders), so it never crosses
+  // a house, with a station on each side; the south one serves the airport, the north the stadium.
+  const RL = P + HP; // world coordinate of the ring-1 outer border roads
+  const rail = {
+    loop: [[-RL, -RL], [RL, -RL], [RL, RL], [-RL, RL]],
+    stations: [
+      { id: 'station-stadium', name: 'Stadium Station', x: 0, y: -RL },
+      { id: 'station-east', name: 'East Kinsburg Station', x: RL, y: -4 },
+      { id: 'station-airport', name: 'Airport Station', x: 0, y: RL },
+      { id: 'station-west', name: 'West Kinsburg Station', x: -RL, y: 4 },
+    ],
+  };
+
   // 6. Windmill among the fields (or in the margin if the map has no countryside chunk).
   {
     let placed = false;
@@ -690,12 +764,14 @@ export function buildCity({ seed = 'kinsburg', capacity = 100 } = {}) {
   // Map coordinates.
   for (const p of plots) { p.x -= xmin; p.y -= ymin; }
   for (const l of landmarks) { l.x -= xmin; l.y -= ymin; }
+  rail.loop = rail.loop.map(([x, y]) => [x - xmin, y - ymin]);
+  for (const s of rail.stations) { s.x -= xmin; s.y -= ymin; }
 
   let str = '';
   for (let i = 0; i < tiles.length; i += 8192) str += String.fromCharCode.apply(null, tiles.subarray(i, i + 8192));
 
   return {
-    seed, width, height, tiles: str, streets, plots, landmarks, fillOrder,
+    seed, width, height, tiles: str, streets, plots, landmarks, fillOrder, rail,
     originX: -xmin, originY: -ymin, rings: R, chunks: unlocked.length, houseCapacity: fillOrder.length,
     streetOf, // Int32Array per tile, street id of each road tile (-1 elsewhere); not serialised
   };
@@ -760,6 +836,7 @@ export function toCityData(city, residents, { name = 'Kinsburg', account = 'kins
       return o;
     }),
     landmarks: city.landmarks,
+    rail: city.rail,
     residents: residents.map((r) => ({
       id: r.id, handle: r.handle, number: r.number, joinedDay: r.joinedDay, job: r.job,
       plotId: r.plotId, houseStyle: r.houseStyle, perks: r.perks,
@@ -775,7 +852,7 @@ export function toCityData(city, residents, { name = 'Kinsburg', account = 'kins
 
 // ---------------------------------------------------------------- validation & preview
 
-const LANDMARK_KINDS = ['townhall', 'fountain', 'monument', 'lighthouse', 'windmill', 'market', 'police', 'firestation'];
+const LANDMARK_KINDS = ['townhall', 'fountain', 'monument', 'lighthouse', 'windmill', 'market', 'police', 'firestation', 'terminal', 'controltower', 'hangar', 'runway', 'stadium', 'base', 'church'];
 const PERKS = ['star', 'goldRoof', 'monument', 'street'];
 const HANDLE_RE = /^[a-z0-9._]{1,30}$/; // Instagram: 1-30 chars
 
@@ -860,7 +937,7 @@ export function asciiMap(d, cols = 60, rows = 30) {
   const sx = Math.max(1, Math.ceil(W / cols)), sy = Math.max(1, Math.ceil(H / rows));
   const kindAt = new Map();
   for (const p of d.plots) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) kindAt.set(y * W + x, p.kind === 'house' ? (p.residentId ? '#' : 'o') : p.kind === 'shop' ? '$' : 'C');
-  const lmChar = { townhall: 'H', fountain: 'F', monument: 'M', lighthouse: 'L', windmill: 'W', market: 'K', police: 'P', firestation: 'R' };
+  const lmChar = { townhall: 'H', fountain: 'F', monument: 'M', lighthouse: 'L', windmill: 'W', market: 'K', police: 'P', firestation: 'R', terminal: 'A', controltower: 'A', hangar: 'A', runway: '=', stadium: 'S', base: 'B', church: '+' };
   const tileChar = { g: '.', r: '+', w: '~', p: '"', z: '=', f: ',', t: '^', s: ':' };
   const weight = { '#': 1.6, o: 1.2, $: 3, C: 3, '+': 1, '~': 1.2, '"': 1.3, '=': 2, ',': 1, '^': 0.9, ':': 1.1, '.': 0.6 };
   const out = [];

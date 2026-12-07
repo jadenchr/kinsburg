@@ -41,7 +41,7 @@ const html = (s: string) => {
   return t.content;
 };
 
-export type TownSection = 'move-in' | 'homes' | 'status' | 'vote' | 'support' | 'build' | 'budget';
+export type TownSection = 'gifts' | 'move-in' | 'homes' | 'status' | 'vote' | 'support' | 'build' | 'budget';
 
 export interface TownPanel {
   readonly dialog: HTMLDialogElement;
@@ -51,6 +51,8 @@ export interface TownPanel {
   onClosed(cb: () => void): void;
   /** a resident's @ was chosen: show their house */
   onSelect(cb: (handle: string) => void): void;
+  /** a Christmas gift was chosen: the landmark or station id to fly to */
+  onGoto(cb: (id: string) => void): void;
 }
 
 const STAT_ROWS = [
@@ -167,6 +169,7 @@ export function createTownPanel(): TownPanel {
   let data: CityData | null = null;
   const closedCbs: (() => void)[] = [];
   const selectCbs: ((handle: string) => void)[] = [];
+  const gotoCbs: ((id: string) => void)[] = [];
 
   function section(id: TownSection | 'mayor' | 'grow' | 'founders' | 'life', heading: string, ...kids: Node[]) {
     const s = el('section', { class: 'kb-town-section', id: `kb-town-${id}`, 'aria-labelledby': `kb-town-${id}-h` });
@@ -342,12 +345,41 @@ export function createTownPanel(): TownPanel {
     return section('mayor', 'Mayor', ...kids);
   }
 
+  /** The Christmas gifts: each name flies the camera there. */
+  function giftsSection(d: CityData): HTMLElement | null {
+    const named = (id: string, fallback: string) => d.landmarks.find((l) => l.id === id)?.name ?? fallback;
+    const has = (id: string) => d.landmarks.some((l) => l.id === id);
+    const go = (id: string, label: string) => {
+      const b = el('button', { type: 'button', class: 'kb-gift-btn' }, label);
+      b.addEventListener('click', () => gotoCbs.forEach((cb) => cb(id)));
+      return b;
+    };
+    const list = el('ul', { class: 'kb-gifts' });
+    const item = (...kids: (Node | string)[]) => list.append(el('li', {}, ...kids));
+    if (has('airport')) item(go('airport', 'Kinsburg International Airport'), el('span', { class: 'kb-town-note' }, 'Terminal, tower, hangar and runway.'));
+    if (d.rail) {
+      const stops = el('span', { class: 'kb-town-note' }, `${d.rail.stations.length} stations: `);
+      d.rail.stations.forEach((s, i) => stops.append(i ? ', ' : '', go(s.id, s.name.replace(/ Station$/, ''))));
+      item(go('railway', 'Kinsburg Railway'), stops);
+    }
+    if (has('stadium')) item(go('stadium', named('stadium', 'Kinsburg Stadium')), el('span', { class: 'kb-town-note' }, 'Home of Kinsburg FC.'));
+    if (has('fort')) item(go('fort', named('fort', 'Fort Kinsburg')));
+    if (has('church-st-nicholas')) item(go('church-st-nicholas', named('church-st-nicholas', 'St. Nicholas Church')));
+    if (has('church-holy-trinity')) item(go('church-holy-trinity', named('church-holy-trinity', 'Holy Trinity Church')));
+    if (!list.childElementCount) return null;
+    return section('gifts', '🎄 Christmas gifts', el('p', {}, 'New for Christmas, and free for every resident. Tap a name to fly there, or tap the building on the map.'), list);
+  }
+
   function render() {
     if (!town || !data) return;
     const t = town;
     const ig = `https://instagram.com/${t.account}`;
     const link = (href: string, text: string) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
     body.replaceChildren();
+
+    // the Christmas gifts to the town
+    const gifts = giftsSection(data);
+    if (gifts) body.append(gifts);
 
     // how to move in
     const steps = el('ol', { class: 'kb-steps' });
@@ -514,6 +546,9 @@ export function createTownPanel(): TownPanel {
     },
     onSelect(cb) {
       selectCbs.push(cb);
+    },
+    onGoto(cb) {
+      gotoCbs.push(cb);
     },
   };
 }
