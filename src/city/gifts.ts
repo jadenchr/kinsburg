@@ -18,15 +18,15 @@ const sub = (p: Proj, u: number, v: number): Proj => ({ cx: projX(p, u, v), cy: 
 
 // ── little helpers ───────────────────────────────────────────────────────────
 /** Flat rectangle on the +v (left) face at depth v. */
-const faceL = (ctx: CanvasRenderingContext2D, p: Proj, v: number, u0: number, u1: number, z0: number, z1: number, c: string) =>
+export const faceL = (ctx: CanvasRenderingContext2D, p: Proj, v: number, u0: number, u1: number, z0: number, z1: number, c: string) =>
   fillPoly(ctx, p, [u0, v, z0, u1, v, z0, u1, v, z1, u0, v, z1], c);
 /** Flat rectangle on the +u (right) face at depth u. */
-const faceR = (ctx: CanvasRenderingContext2D, p: Proj, u: number, v0: number, v1: number, z0: number, z1: number, c: string) =>
+export const faceR = (ctx: CanvasRenderingContext2D, p: Proj, u: number, v0: number, v1: number, z0: number, z1: number, c: string) =>
   fillPoly(ctx, p, [u, v1, z0, u, v0, z0, u, v0, z1, u, v1, z1], c);
 /** Flat rectangle lying on the ground (or at height z). */
-const flat = (ctx: CanvasRenderingContext2D, p: Proj, u0: number, u1: number, v0: number, v1: number, z: number, c: string) =>
+export const flat = (ctx: CanvasRenderingContext2D, p: Proj, u0: number, u1: number, v0: number, v1: number, z: number, c: string) =>
   fillPoly(ctx, p, [u0, v0, z, u1, v0, z, u1, v1, z, u0, v1, z], c);
-const seg = (ctx: CanvasRenderingContext2D, p: Proj, a: readonly [number, number, number], b: readonly [number, number, number], color: string, w: number) => {
+export const seg = (ctx: CanvasRenderingContext2D, p: Proj, a: readonly [number, number, number], b: readonly [number, number, number], color: string, w: number) => {
   ctx.beginPath();
   ctx.moveTo(projX(p, a[0], a[1]), projY(p, a[0], a[1], a[2]));
   ctx.lineTo(projX(p, b[0], b[1]), projY(p, b[0], b[1], b[2]));
@@ -34,18 +34,18 @@ const seg = (ctx: CanvasRenderingContext2D, p: Proj, a: readonly [number, number
   ctx.strokeStyle = color;
   ctx.stroke();
 };
-function shadowOf(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, r: number, a = 0.15): void {
+export function shadowOf(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, r: number, a = 0.15): void {
   groundEllipse(ctx, p, 0, 0, 0, r);
   ctx.fillStyle = alpha(sky.palette.edge, a);
   ctx.fill();
 }
 /** A colour that glows at night (lit windows, signs). */
-const emit = (sky: SkyState, c: string, k = 0.6) => mix(material(sky, c).base, c, k * sky.glow);
-const warm = (sky: SkyState, c: string, k = 0.85) => mix(material(sky, c).base, mix(c, COLORS.glow, 0.5), k * sky.glow);
-const lighten = (c: string, t: number) => mix(c, '#ffffff', t);
+export const emit = (sky: SkyState, c: string, k = 0.6) => mix(material(sky, c).base, c, k * sky.glow);
+export const warm = (sky: SkyState, c: string, k = 0.85) => mix(material(sky, c).base, mix(c, COLORS.glow, 0.5), k * sky.glow);
+export const lighten = (c: string, t: number) => mix(c, '#ffffff', t);
 
 /** Text lying on the +v face (reads left to right), `size` = glyph height in tiles. */
-function signL(ctx: CanvasRenderingContext2D, p: Proj, text: string, u: number, v: number, z: number, size: number, color: string): void {
+export function signL(ctx: CanvasRenderingContext2D, p: Proj, text: string, u: number, v: number, z: number, size: number, color: string): void {
   ctx.save();
   const k = size / 10;
   ctx.transform(32 * k, 16 * k, 0, 64 * k, projX(p, u, v), projY(p, u, v, z));
@@ -58,7 +58,7 @@ function signL(ctx: CanvasRenderingContext2D, p: Proj, text: string, u: number, 
 }
 
 /** A soft glowing dot (lamps, lights). */
-function glowDot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, a: number): void {
+export function glowDot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, a: number): void {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, alpha(color, a));
   g.addColorStop(1, alpha(color, 0));

@@ -17,8 +17,9 @@ import { SERVICE_STAFF } from '../../shared/city-layout.mjs';
 import { INCIDENTS } from '../../shared/sim.mjs';
 
 /** How each building is described, and the comment that gets you a job there. */
-type GiftKind = 'airport' | 'stadium' | 'fort' | 'church' | 'station';
-const isGift = (k: BuildingRef['kind']): k is GiftKind => k === 'airport' || k === 'stadium' || k === 'fort' || k === 'church' || k === 'station';
+type GiftKind = 'airport' | 'stadium' | 'fort' | 'church' | 'station' | 'cricket' | 'mall' | 'busstation' | 'circuit';
+const GIFT_KINDS: readonly string[] = ['airport', 'stadium', 'fort', 'church', 'station', 'cricket', 'mall', 'busstation', 'circuit'];
+const isGift = (k: BuildingRef['kind']): k is GiftKind => GIFT_KINDS.includes(k);
 
 /** The Christmas gifts to the town: what each one is, in a line, for its card. */
 const GIFT_COPY: Record<GiftKind, { what: string; line: (b: BuildingRef) => string }> = {
@@ -26,6 +27,10 @@ const GIFT_COPY: Record<GiftKind, { what: string; line: (b: BuildingRef) => stri
   stadium: { what: 'Stadium', line: () => 'Home of Kinsburg FC. Match days, concerts and a seat for everyone.' },
   fort: { what: 'Fort', line: () => 'Old stone walls, a flag on the tower and the best view over the town. Come and explore.' },
   church: { what: 'Church', line: () => 'Open to everyone. Christmas services all December.' },
+  cricket: { what: 'Cricket ground', line: () => 'Home of the Kinsburg XI. Weekend matches, everyone welcome.' },
+  mall: { what: 'Shopping mall', line: () => 'Shops, cafés and a cinema, open late for Christmas.' },
+  busstation: { what: 'Bus station', line: () => 'Buses to every corner of Kinsburg, connecting with the trains at Stadium Station.' },
+  circuit: { what: 'Race circuit', line: () => 'The Kinsburg Grand Prix. Free trackside seats for residents.' },
   station: {
     what: 'Railway station',
     line: (b) =>

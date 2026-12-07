@@ -364,6 +364,15 @@ export function createTownPanel(): TownPanel {
     }
     if (has('stadium')) item(go('stadium', named('stadium', 'Kinsburg Stadium')), el('span', { class: 'kb-town-note' }, 'Home of Kinsburg FC.'));
     if (has('fort')) item(go('fort', named('fort', 'Fort Kinsburg')));
+    if (has('cricket')) item(go('cricket', named('cricket', 'Kinsburg Cricket Ground')), el('span', { class: 'kb-town-note' }, 'Home of the Kinsburg XI.'));
+    if (has('mall') || has('mall-snowfield')) {
+      const malls = el('span', { class: 'kb-town-note' }, 'Shops, cafés and a cinema: ');
+      if (has('mall')) malls.append(go('mall', named('mall', 'Kinsburg Mall')));
+      if (has('mall-snowfield')) malls.append(has('mall') ? ', ' : '', go('mall-snowfield', named('mall-snowfield', 'Snowfield Shopping Centre')));
+      item(go(has('mall') ? 'mall' : 'mall-snowfield', 'Shopping malls'), malls);
+    }
+    if (has('bus-station')) item(go('bus-station', named('bus-station', 'Kinsburg Bus Station')), el('span', { class: 'kb-town-note' }, 'Connects with the trains at Stadium Station.'));
+    if (has('circuit')) item(go('circuit', named('circuit', 'Kinsburg Grand Prix Circuit')), el('span', { class: 'kb-town-note' }, 'Free trackside seats.'));
     if (has('church-st-nicholas')) item(go('church-st-nicholas', named('church-st-nicholas', 'St. Nicholas Church')));
     if (has('church-holy-trinity')) item(go('church-holy-trinity', named('church-holy-trinity', 'Holy Trinity Church')));
     if (!list.childElementCount) return null;

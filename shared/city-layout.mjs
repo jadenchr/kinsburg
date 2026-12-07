@@ -426,7 +426,8 @@ function genLake(L, rng, cx, cy) {
  * onward moves into; everyone who lived here when they were added (207 people) keeps their exact
  * plot. Ring 2 is always inside the map window so they show.
  */
-const RESERVED = { '0,2': 'airport', '0,-2': 'district', '2,2': 'fort' };
+// more gifts: a sports and shopping quarter beside the stadium, and the race circuit far north-west
+const RESERVED = { '0,2': 'airport', '0,-2': 'district', '2,2': 'fort', '-1,-2': 'cricket', '1,-2': 'mall', '-2,-2': 'circuit' };
 export const isReservedChunk = (cx, cy) => Object.prototype.hasOwnProperty.call(RESERVED, cx + ',' + cy);
 
 function genReserved(seed, cx, cy) {
@@ -448,6 +449,16 @@ function genReserved(seed, cx, cy) {
     lm('control-tower', 'Control Tower', 'controltower', 11, 4, 1, 1);
     lm('hangar', 'Hangar 1', 'hangar', 13, 3, 4, 3);
     lm('runway', 'Runway 09/27', 'runway', 2, 13, 16, 3);
+  } else if (kind === 'cricket') {
+    pave(7, 16, 6, 3); // forecourt by the pavilion
+    lm('cricket', 'Kinsburg Cricket Ground', 'cricket', 4, 3, 12, 12);
+  } else if (kind === 'mall') {
+    pave(2, 2, 17, 17); // malls, car parks and the bus station forecourt
+    lm('mall', 'Kinsburg Mall', 'mall', 2, 2, 8, 6);
+    lm('mall-snowfield', 'Snowfield Shopping Centre', 'mall', 12, 2, 7, 5);
+    lm('bus-station', 'Kinsburg Bus Station', 'busstation', 6, 13, 9, 5);
+  } else if (kind === 'circuit') {
+    lm('circuit', 'Kinsburg Grand Prix Circuit', 'racetrack', 2, 2, 17, 16);
   } else if (kind === 'fort') {
     // Fort Kinsburg stands alone, out past the airport, far from the stadium and churches
     pave(6, 6, 8, 8);
@@ -857,7 +868,7 @@ export function toCityData(city, residents, { name = 'Kinsburg', account = 'kins
 
 // ---------------------------------------------------------------- validation & preview
 
-const LANDMARK_KINDS = ['townhall', 'fountain', 'monument', 'lighthouse', 'windmill', 'market', 'police', 'firestation', 'terminal', 'controltower', 'hangar', 'runway', 'stadium', 'base', 'church'];
+const LANDMARK_KINDS = ['townhall', 'fountain', 'monument', 'lighthouse', 'windmill', 'market', 'police', 'firestation', 'terminal', 'controltower', 'hangar', 'runway', 'stadium', 'base', 'church', 'cricket', 'mall', 'busstation', 'racetrack'];
 const PERKS = ['star', 'goldRoof', 'monument', 'street'];
 const HANDLE_RE = /^[a-z0-9._]{1,30}$/; // Instagram: 1-30 chars
 
@@ -942,7 +953,7 @@ export function asciiMap(d, cols = 60, rows = 30) {
   const sx = Math.max(1, Math.ceil(W / cols)), sy = Math.max(1, Math.ceil(H / rows));
   const kindAt = new Map();
   for (const p of d.plots) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) kindAt.set(y * W + x, p.kind === 'house' ? (p.residentId ? '#' : 'o') : p.kind === 'shop' ? '$' : 'C');
-  const lmChar = { townhall: 'H', fountain: 'F', monument: 'M', lighthouse: 'L', windmill: 'W', market: 'K', police: 'P', firestation: 'R', terminal: 'A', controltower: 'A', hangar: 'A', runway: '=', stadium: 'S', base: 'B', church: '+' };
+  const lmChar = { townhall: 'H', fountain: 'F', monument: 'M', lighthouse: 'L', windmill: 'W', market: 'K', police: 'P', firestation: 'R', terminal: 'A', controltower: 'A', hangar: 'A', runway: '=', stadium: 'S', base: 'B', church: '+', cricket: 'C', mall: '$', busstation: 'U', racetrack: 'O' };
   const tileChar = { g: '.', r: '+', w: '~', p: '"', z: '=', f: ',', t: '^', s: ':' };
   const weight = { '#': 1.6, o: 1.2, $: 3, C: 3, '+': 1, '~': 1.2, '"': 1.3, '=': 2, ',': 1, '^': 0.9, ':': 1.1, '.': 0.6 };
   const out = [];

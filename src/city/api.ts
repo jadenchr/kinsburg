@@ -95,7 +95,9 @@ export interface BuildingRef {
     | 'hospital' | 'school' | 'vet' | 'library' | 'police' | 'firestation' | 'townhall'
     // Christmas gifts to the town: the airport (terminal, tower, hangar and runway are one card), the
     // stadium, Fort Kinsburg, the churches and the railway stations
-    | 'airport' | 'stadium' | 'fort' | 'church' | 'station';
+    | 'airport' | 'stadium' | 'fort' | 'church' | 'station'
+    // and the cricket ground, the two malls, the bus station and the Grand Prix circuit
+    | 'cricket' | 'mall' | 'busstation' | 'circuit';
   name: string;
   /** landmark or station id, for the buildings that are not the only one of their kind */
   id?: string;

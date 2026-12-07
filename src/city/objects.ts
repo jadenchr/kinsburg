@@ -10,6 +10,7 @@ import type { Obj } from './model';
 import { drawBuild, drawHoldSign, drawSecret } from './builds';
 import { isTreeHidden, drawLights, drawTree, setSnowSky, snowFace, snowMat, snowTop, xmasOn } from './xmas';
 import { animBase, animRunway, animStadium, animTower, drawBase, drawChurch, drawControlTower, drawHangar, drawRunway, drawStadium, drawTerminal } from './gifts';
+import { animBusStation, animCircuit, animCricket, drawBusStation, drawCircuit, drawCricket, drawMall } from './gifts2';
 import { drawFireStation, drawHospital, drawPet, drawPoliceStation, drawSchool, drawStationLights, drawVet, hipRoof, windowRow } from './services';
 
 const TAU = Math.PI * 2;
@@ -346,6 +347,10 @@ function drawLandmark(ctx: CanvasRenderingContext2D, o: Obj, look: Look, detail:
     case 'stadium': return drawStadium(ctx, o, look.sky, detail);
     case 'base': return drawBase(ctx, o, look.sky, detail);
     case 'church': return drawChurch(ctx, o, look.sky, detail);
+    case 'cricket': return drawCricket(ctx, o, look.sky, detail);
+    case 'mall': return drawMall(ctx, o, look.sky, detail);
+    case 'busstation': return drawBusStation(ctx, o, look.sky, detail);
+    case 'racetrack': return drawCircuit(ctx, o, look.sky, detail);
   }
 }
 
@@ -670,6 +675,12 @@ export function drawAnimated(ctx: CanvasRenderingContext2D, o: Obj, sky: SkyStat
       return animStadium(ctx, o, sky, t, scale);
     case 'base':
       return animBase(ctx, o, sky, t, scale);
+    case 'cricket':
+      return animCricket(ctx, o, sky, t, scale);
+    case 'busstation':
+      return animBusStation(ctx, o, sky, t, scale);
+    case 'racetrack':
+      return animCircuit(ctx, o, sky, t, scale);
     case 'windmill': {
       const hx = projX(p, 0, 0.42);
       const hy = projY(p, 0, 0.42, WINDMILL_HUB_Z);

@@ -111,7 +111,9 @@ export type ServiceKind = 'hospital' | 'school' | 'vet' | 'library';
 export type LandmarkKind =
   | 'townhall' | 'fountain' | 'monument' | 'lighthouse' | 'windmill' | 'market' | 'police' | 'firestation'
   // Christmas 2026 gifts: the airport, the stadium, Fort Kinsburg, churches
-  | 'terminal' | 'controltower' | 'hangar' | 'runway' | 'stadium' | 'base' | 'church';
+  | 'terminal' | 'controltower' | 'hangar' | 'runway' | 'stadium' | 'base' | 'church'
+  // more gifts: cricket ground, shopping malls, bus station, F1 circuit
+  | 'cricket' | 'mall' | 'busstation' | 'racetrack';
 
 /** The elevated railway: a loop of corner points (tile coords, on arterial roads) and its stations. */
 export interface Railway {
