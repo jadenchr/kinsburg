@@ -37,7 +37,7 @@ const FOLDER = {
   A: 'launch/launch-01-yours-is-still-dark', B: 'launch/launch-02-comment-two-words', C: 'launch/launch-03-the-city-picks-your-job',
   D: 'launch/launch-04-house-number-4-is-empty', T1: 'in-this-town/in-this-town-01-rules-of-kinsburg', L1: 'live/live-01-lets-build-this-city',
   T2: 'in-this-town/in-this-town-02-six-seven', T3: 'in-this-town/in-this-town-03-the-update',
-  F1: 'follow/follow-01-1500-a-follow', X1: 'christmas/christmas-01-santas-list', X2: 'christmas/christmas-02-santas-list-part-2', X3: 'christmas/christmas-03-who-stole-the-tree',
+  F1: 'follow/follow-01-1500-a-follow', X1: 'christmas/christmas-01-santas-list', X2: 'christmas/christmas-02-santas-list-part-2', X3: 'christmas/christmas-03-who-stole-the-tree', X4: 'christmas/christmas-04-nine-gifts',
   // TR (city tours) picks its own folder: tour/city-tour-NN
   // E (daily episodes) picks its own folder: episodes/episode-NN
 };
@@ -1971,6 +1971,121 @@ async function reelTour({ tmp, page, R }) {
   return { streets: tourStreets.map((s) => s.name), villasLeft: left.villa, skysLeft: left.skyscraper };
 }
 
+// ── Christmas Reel #4: "Santa just dropped nine gifts on this city." ──────────
+// A narrated tour of the Christmas gifts (airport, railway, stadium and churches, cricket ground, F1
+// circuit, malls and bus station, Fort Kinsburg), from dusk into night, ending on the next dark lot.
+// Voice only, no music (the owner's call).
+//   npm run reel:launch -- --only X4 --url https://kinsburg.com        (--stills <dir> for a quick look)
+async function reelX4({ tmp, page, R }) {
+  const people = R.filter((r) => r.id !== 'kinsburgtown' && !r.id.startsWith('vacant.lot.'));
+  const lot = R.length + 1;
+  const TW = 32, TH = 16; // half a tile, world px (theme TILE_W / TILE_H)
+  // frame landmarks by their footprints: [id, w, h, tall] in tiles; tall lifts the top edge (world px)
+  const frame = (items, { frac = 0.86, y = 0.6, k = 1 } = {}) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [id, w, h, tall = 40] of items) {
+      const p = pos[id];
+      if (!p) throw new Error(`X4: ${id} not found in the city`);
+      x0 = Math.min(x0, p.x - (w + h) * TW / 2); x1 = Math.max(x1, p.x + (w + h) * TW / 2);
+      y0 = Math.min(y0, p.y - (w + h) * TH / 2 - tall); y1 = Math.max(y1, p.y + (w + h) * TH / 2);
+    }
+    const zoom = Math.max(0.3, Math.min(3.2, (W * frac) / (x1 - x0), (H * 0.42) / (y1 - y0))) * k;
+    return { target: `xy:${((x0 + x1) / 2).toFixed(1)},${((y0 + y1) / 2).toFixed(1)}`, zoom, y };
+  };
+  const ids = ['landmark:airport', 'landmark:runway', 'landmark:hangar', 'landmark:station-east', 'landmark:stadium', 'landmark:church-st-nicholas', 'landmark:church-holy-trinity',
+    'landmark:cricket', 'landmark:circuit', 'landmark:mall', 'landmark:mall-snowfield', 'landmark:bus-station', 'landmark:fort', 'landmark:townhall', 'next'];
+  const pos = Object.fromEntries(await page.evaluate((xs) => xs.map((id) => [id, window.kinsburgReel.where(id)]), ids));
+  const F = {
+    airport: frame([['landmark:airport', 6, 3, 60], ['landmark:hangar', 4, 3], ['landmark:runway', 16, 3, 10]], { frac: 0.9 }),
+    rail: frame([['landmark:station-east', 7, 7, 80]], { frac: 0.9 }),
+    stadium: frame([['landmark:stadium', 7, 6, 70], ['landmark:church-st-nicholas', 2, 3, 70], ['landmark:church-holy-trinity', 2, 3, 70]], { frac: 0.9 }),
+    cricket: frame([['landmark:cricket', 12, 12, 50]], { frac: 0.9 }),
+    circuit: frame([['landmark:circuit', 17, 16, 40]], { frac: 0.95, k: 1.1 }),
+    malls: frame([['landmark:mall', 8, 6, 70], ['landmark:mall-snowfield', 7, 5, 60], ['landmark:bus-station', 9, 5, 30]], { frac: 0.9 }),
+    fort: frame([['landmark:fort', 8, 8, 60]], { frac: 0.8, k: 1.2 }),
+  };
+  const drift = (f, d, k = 1.08) => [{ t: 0, target: f.target, zoom: f.zoom, y: f.y }, { t: d, target: f.target, zoom: f.zoom * k, y: f.y }];
+  const square = 'landmark:townhall';
+
+  const sections = [];
+  const S = (key, text, say, build, over, min = 2.6) => sections.push({ key, line: { text, say: say ?? text }, build, over, min });
+  S('hook', 'Santa just dropped *nine* gifts on this city.', 'Santa just dropped nine gifts on this city.',
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 0.52, y: 0.64 }, { t: d, target: square, zoom: 0.6, y: 0.64 }], sleigh: [{ from: -0.8, to: d + 1.2, y: 0.3, scale: 1.8 }] }),
+    { head: '<b>9</b> gifts from Santa', sub: 'all free 🎁' }, 2.8);
+  S('airport', 'An airport, with real planes.', null, (d) => ({ keys: drift(F.airport, d) }), { head: '✈️ An <b>airport</b>' });
+  S('rail', 'A railway with *four* stations.', 'A railway with four stations.', (d) => ({ keys: drift(F.rail, d, 1.12) }), { head: '🚆 A <b>railway</b>', sub: '4 stations' });
+  S('stadium', 'A soccer stadium, and two *churches*.', 'A soccer stadium, and two churches.', (d) => ({ keys: drift(F.stadium, d) }), { head: '⚽ A <b>stadium</b>', sub: '+ 2 churches' });
+  S('cricket', 'A *cricket* ground.', 'A cricket ground.', (d) => ({ keys: drift(F.cricket, d) }), { head: '🏏 A <b>cricket</b> ground' });
+  S('circuit', "An F1 track, and yes, they're *racing*.", "An F one track, and yes, they're racing.", (d) => ({ keys: drift(F.circuit, d, 1.1) }), { head: '🏎️ An <b>F1</b> circuit' });
+  S('malls', 'Two shopping malls and a *bus* station.', 'Two shopping malls, and a bus station.', (d) => ({ keys: drift(F.malls, d) }), { head: '🛍️ <b>2</b> malls', sub: '+ a bus station' });
+  S('fort', 'And a *fort*, way out here.', 'And a fort, way out here.', (d) => ({ keys: drift(F.fort, d, 1.1) }), { head: '🏰 Fort <b>Kinsburg</b>' });
+  S('night', 'All free. All lit up for *Christmas*.', 'All free. All lit up for Christmas.',
+    (d) => ({ keys: [{ t: 0, target: square, zoom: 0.36, y: 0.6 }, { t: d, target: square, zoom: 0.44, y: 0.6 }], sleigh: [{ from: 0.2, to: d + 0.8, y: 0.34, dir: -1, scale: 1.6 }] }),
+    { head: 'Merry <b>Christmas</b>', sub: 'Kinsburg 🎄' }, 3.0);
+  S('move', "Comment MOVE IN, and there's a house here for you.", "Comment, move in, and there's a house here for you.",
+    (d) => ({ keys: [{ t: 0, target: 'next', zoom: 2.4, y: 0.62 }, { t: d, target: 'next', zoom: 2.9, y: 0.62 }], rings: [{ id: 'next', from: 0.1 }], labels: [{ id: 'next', num: `#${lot}`, text: '@your_name', from: 0.3, to: d + 1 }] }),
+    { head: 'Comment <b>MOVE IN</b>', sub: 'your house is waiting' }, 3.4);
+
+  // ── voice: one narration, each line at its shot's start; a shot lasts about as long as its line ──
+  const raw = await narrate(tmp, 'X4', sections.map((sc) => ({ ...sc.line, gap: 0.3 })), JADIE_VOICE);
+  const LEAD = 0.08, TAIL = 0.3;
+  let t = 0;
+  sections.forEach((sc, k) => { sc.said = raw.lines[k]; sc.from = t; t += Math.max(sc.min, LEAD + (sc.said.end - sc.said.start) + TAIL); sc.to = t; });
+  const D = t + 0.4, xf = 0.16;
+  sections.at(-1).to = D;
+  log(`X4: ${sections.map((sc) => `${sc.key} ${(sc.to - sc.from).toFixed(1)}s`).join(', ')} = ${D.toFixed(1)} s`);
+  // dusk into night: golden hour at the hook, the lights come on through the tour, night by the end
+  const HOUR0 = 17.3, HOUR1 = 21.2;
+  const hourAt = (g) => { const u = Math.min(1, Math.max(0, g / (D * 0.86))); return HOUR0 + (HOUR1 - HOUR0) * (u * u * (3 - 2 * u)); };
+  const at0 = (sc, k) => sc.from + (k ? LEAD : 0.02);
+  const voWav = join(tmp, 'X4-placed.wav');
+  await run(FFMPEG, ['-hide_banner', '-y', '-i', raw.wav, '-filter_complex',
+    sections.map((sc, k) => `[0]atrim=${Math.max(0, sc.said.start - 0.03).toFixed(3)}:${(sc.said.end + 0.1).toFixed(3)},asetpts=PTS-STARTPTS,adelay=delays=${Math.round(at0(sc, k) * 1000)}:all=1[p${k}]`).join(';')
+      + `;${sections.map((_, k) => `[p${k}]`).join('')}amix=inputs=${sections.length}:normalize=0,apad,atrim=0:${D.toFixed(3)}[o]`, '-map', '[o]', '-ar', '48000', '-ac', '1', voWav]);
+  const shift = (sc, k) => at0(sc, k) + 0.03 - sc.said.start;
+  const v = { wav: voWav, duration: D, lines: sections.map((sc, k) => ({ ...sc.said, start: sc.said.start + shift(sc, k), end: sc.said.end + shift(sc, k), words: sc.said.words.map((w) => ({ ...w, start: w.start + shift(sc, k), end: w.end + shift(sc, k) })) })) };
+
+  const shots = [];
+  for (const [i, sc] of sections.entries()) {
+    const d = sc.to - sc.from + (i < sections.length - 1 ? xf : 0);
+    const spec = { duration: d, ease: 'sine', newcomerTags: false, sleigh: [], hours: [{ t: 0, h: hourAt(sc.from) }, { t: d, h: hourAt(sc.from + d) }], ...sc.build(d) };
+    if (args.stills) {
+      for (const f of [0.15, 0.6, 0.95]) {
+        const missing = await page.evaluate((s) => window.kinsburgReel.setScript(s), spec);
+        if (missing.length) throw new Error(`${sc.key}: not found: ${missing.join(', ')}`);
+        const url = await page.evaluate((x) => window.kinsburgReel.captureFrame(x, 'image/jpeg', 0.9), d * f);
+        writeFileSync(join(String(args.stills), `X4-${String(i).padStart(2, '0')}-${sc.key}-${Math.round(f * 100)}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
+      }
+      continue;
+    }
+    shots.push({ file: await film(page, tmp, `X4-${i}`, spec), at: sc.from });
+  }
+  const overlays = [{ png: await png(join(tmp, 'X4-shade.png'), '<div class="tr-shade"></div>'), from: 0, to: D, noFade: true }];
+  for (const [i, sc] of sections.entries()) {
+    const o = sc.over, html = `<div class="tr-top"><div class="tr-kick">Kinsburg · Christmas</div><div class="tr-head" style="font-size:96px">${o.head}</div>${o.sub ? `<div class="tr-sub" style="font-size:46px">${esc(o.sub)}</div>` : ''}</div>`;
+    overlays.push({ png: await png(join(tmp, `X4-text-${i}.png`), html), from: i ? sc.from + 0.04 : 0, to: sc.to + 0.03, fade: i ? 0.12 : 0.01 });
+  }
+  for (const [i, c] of captionChunks(v, 1).entries()) overlays.push({ png: await png(join(tmp, `X4-cap${i}.png`), captionHtml(c, 'word')), from: c.start, to: c.end, noFade: true });
+  if (args.stills) {
+    for (const [i, sc] of sections.entries()) for (const f of [15, 60, 95]) {
+      const still = join(String(args.stills), `X4-${String(i).padStart(2, '0')}-${sc.key}-${f}.jpg`);
+      await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', still, '-i', overlays[0].png, '-i', overlays[i + 1].png, '-filter_complex', '[0][1]overlay[a];[a][2]overlay', '-q:v', '3', still.replace('.jpg', '-text.jpg')]);
+    }
+    log(`stills in ${args.stills}`);
+    return;
+  }
+  const silence = join(tmp, 'X4-silence.wav');
+  await run(FFMPEG, ['-hide_banner', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', D.toFixed(3), silence]);
+  await finish(tmp, 'X4', {
+    xf, shots, overlays, voice: v, duration: D, music: silence, musicVolume: 1, rewriteCaption: true,
+    caption: `Santa just dropped 9 gifts on Kinsburg, and every one of them is free 🎁\n\n✈️ An airport with real planes\n🚆 A railway with 4 stations\n⚽ A soccer stadium\n⛪ Two churches\n🏏 A cricket ground\n🏎️ An F1 circuit (they're actually racing)\n🛍️ Two shopping malls\n🚌 A bus station\n🏰 Fort Kinsburg\n\nKinsburg is a virtual city builder you play from the comments, and every house in it belongs to a real person on Instagram. ${people.length} people live here. House #${lot} is still dark.\n\n👉 Comment MOVE IN and it's yours.\n💬 Comment what Santa should build next.\n\nKinsburg is a community city project. Houses are virtual and free.\n\n#kinsburg #citybuilder #virtualcity #christmas #isometric`,
+    coverBg: await thumbStill(page, tmp, 'X4', { target: F.circuit.target, zoom: F.circuit.zoom * 1.05, y: 0.74, hour: 20.4 }),
+    coverHtml: `<div class="tr-shade" style="height:1100px"></div><div style="position:absolute;left:50px;right:50px;top:${THUMB.top}px;text-align:center;color:${C.white};font-weight:900;text-shadow:0 4px 0 rgba(11,20,48,.55),0 10px 34px rgba(11,20,48,.6)">
+  <div style="font-size:112px;line-height:1">Santa built us</div><div style="font-size:300px;line-height:.9;color:${C.gold};letter-spacing:-.04em;margin-top:8px">9 gifts</div></div>`,
+  });
+  return { lot };
+}
+
 // ── main ─────────────────────────────────────────────────────────────────────
 const tmp = mkdtempSync(join(tmpdir(), 'kinsburg-launch-'));
 try {
@@ -1987,7 +2102,7 @@ try {
   };
   const right = `${R.length.toLocaleString('en-US')} residents`;
   log(`${R.length} residents${demo ? ' (sample residents: re-run with --url after launch)' : ''}`);
-  for (const [id, make] of [['A', reelA], ['B', reelB], ['C', reelC], ['D', reelD], ['T1', reelT1], ['L1', reelL1], ['T2', reelT2], ['T3', reelT3], ['E', reelE], ['TR', reelTour], ['F1', reelF1], ['X1', reelX1], ['X2', reelX2], ['X3', reelX3]]) {
+  for (const [id, make] of [['A', reelA], ['B', reelB], ['C', reelC], ['D', reelD], ['T1', reelT1], ['L1', reelL1], ['T2', reelT2], ['T3', reelT3], ['E', reelE], ['TR', reelTour], ['F1', reelF1], ['X1', reelX1], ['X2', reelX2], ['X3', reelX3], ['X4', reelX4]]) {
     if (ONLY ? ONLY !== id : !['A', 'B', 'C'].includes(id)) continue; // D and the series only on request
     const t0 = Date.now();
     await make({ tmp, page, R, right, cardOf });
