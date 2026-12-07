@@ -420,12 +420,13 @@ function genLake(L, rng, cx, cy) {
 // ---------------------------------------------------------------- reserved land (Christmas 2026)
 
 /**
- * Two second-ring chunks are never neighbourhoods: the airport (south) and the district with the
- * stadium, Fort Kinsburg and two churches (north). Skipping them in the unlock order only changes
- * which chunk the ~900th resident onward moves into; everyone who lived here when they were added
- * (207 people) keeps their exact plot. Ring 2 is always inside the map window so they show.
+ * Three second-ring chunks are never neighbourhoods: the airport (south), the district with the
+ * stadium and two churches (north), and Fort Kinsburg on its own in the far south-east, well away
+ * from the stadium. Skipping them in the unlock order only changes which chunk the ~900th resident
+ * onward moves into; everyone who lived here when they were added (207 people) keeps their exact
+ * plot. Ring 2 is always inside the map window so they show.
  */
-const RESERVED = { '0,2': 'airport', '0,-2': 'district' };
+const RESERVED = { '0,2': 'airport', '0,-2': 'district', '2,2': 'fort' };
 export const isReservedChunk = (cx, cy) => Object.prototype.hasOwnProperty.call(RESERVED, cx + ',' + cy);
 
 function genReserved(seed, cx, cy) {
@@ -447,13 +448,17 @@ function genReserved(seed, cx, cy) {
     lm('control-tower', 'Control Tower', 'controltower', 11, 4, 1, 1);
     lm('hangar', 'Hangar 1', 'hangar', 13, 3, 4, 3);
     lm('runway', 'Runway 09/27', 'runway', 2, 13, 16, 3);
+  } else if (kind === 'fort') {
+    // Fort Kinsburg stands alone, out past the airport, far from the stadium and churches
+    pave(6, 6, 8, 8);
+    lm('fort', 'Fort Kinsburg', 'base', 6, 6, 8, 8);
   } else {
     pave(2, 2, 7, 6);
-    pave(11, 2, 8, 8);
     pave(2, 11, 4, 5);
     pave(13, 12, 4, 5);
+    // a park beside the stadium where fans gather before a match
+    for (let y = 2; y < 10; y++) for (let x = 11; x < 19; x++) L.t[li(x, y)] = rng() < 0.22 ? C.t : C.p;
     lm('stadium', 'Kinsburg Stadium', 'stadium', 2, 2, 7, 6);
-    lm('fort', 'Fort Kinsburg', 'base', 11, 2, 8, 8);
     lm('church-st-nicholas', 'St. Nicholas Church', 'church', 3, 12, 2, 3);
     lm('church-holy-trinity', 'Holy Trinity Church', 'church', 14, 13, 2, 3);
   }
