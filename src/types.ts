@@ -113,7 +113,9 @@ export type LandmarkKind =
   // Christmas 2026 gifts: the airport, the stadium, Fort Kinsburg, churches
   | 'terminal' | 'controltower' | 'hangar' | 'runway' | 'stadium' | 'base' | 'church'
   // more gifts: cricket ground, shopping malls, bus station, F1 circuit
-  | 'cricket' | 'mall' | 'busstation' | 'racetrack';
+  | 'cricket' | 'mall' | 'busstation' | 'racetrack'
+  // and the ice rink in the stadium park
+  | 'icerink';
 
 /** The elevated railway: a loop of corner points (tile coords, on arterial roads) and its stations. */
 export interface Railway {

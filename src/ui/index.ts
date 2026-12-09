@@ -17,8 +17,8 @@ import { SERVICE_STAFF } from '../../shared/city-layout.mjs';
 import { INCIDENTS } from '../../shared/sim.mjs';
 
 /** How each building is described, and the comment that gets you a job there. */
-type GiftKind = 'airport' | 'stadium' | 'fort' | 'church' | 'station' | 'cricket' | 'mall' | 'busstation' | 'circuit';
-const GIFT_KINDS: readonly string[] = ['airport', 'stadium', 'fort', 'church', 'station', 'cricket', 'mall', 'busstation', 'circuit'];
+type GiftKind = 'airport' | 'stadium' | 'fort' | 'church' | 'station' | 'cricket' | 'mall' | 'busstation' | 'circuit' | 'icerink';
+const GIFT_KINDS: readonly string[] = ['airport', 'stadium', 'fort', 'church', 'station', 'cricket', 'mall', 'busstation', 'circuit', 'icerink'];
 const isGift = (k: BuildingRef['kind']): k is GiftKind => GIFT_KINDS.includes(k);
 
 /** The Christmas gifts to the town: what each one is, in a line, for its card. */
@@ -31,6 +31,7 @@ const GIFT_COPY: Record<GiftKind, { what: string; line: (b: BuildingRef) => stri
   mall: { what: 'Shopping mall', line: () => 'Shops, cafés and a cinema, open late for Christmas.' },
   busstation: { what: 'Bus station', line: () => 'Buses to every corner of Kinsburg, connecting with the trains at Stadium Station.' },
   circuit: { what: 'Race circuit', line: () => 'The Kinsburg Grand Prix. Free trackside seats for residents.' },
+  icerink: { what: 'Ice rink', line: () => 'Open-air skating under the Christmas lights, with skate hire and hot chocolate. Free for residents, every evening.' },
   station: {
     what: 'Railway station',
     line: (b) =>

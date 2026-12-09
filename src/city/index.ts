@@ -46,7 +46,7 @@ interface Chunk {
 
 const MAX_CHUNK_PX = 40e6;
 const FRAME_BUDGET_MS = 7;
-const HIT_MASS: Record<string, number> = { townhall: 48, fountain: 18, market: 34, monument: 16, lighthouse: 24, windmill: 64, police: 40, firestation: 44, terminal: 50, controltower: 60, hangar: 50, runway: 4, stadium: 60, base: 40, church: 60, cricket: 42, mall: 56, busstation: 36, racetrack: 40 };
+const HIT_MASS: Record<string, number> = { townhall: 48, fountain: 18, market: 34, monument: 16, lighthouse: 24, windmill: 64, police: 40, firestation: 44, terminal: 50, controltower: 60, hangar: 50, runway: 4, stadium: 60, base: 40, church: 60, cricket: 42, mall: 56, busstation: 36, racetrack: 40, icerink: 40 };
 
 const tilesPer = (lod: number) => Math.max(2, Math.min(64, Math.round(16 / lod)));
 const detailFor = (scale: number) => (scale >= 0.9 ? 2 : scale >= 0.4 ? 1 : 0);
@@ -645,6 +645,7 @@ export const createCityView: CreateCityView = (canvas) => {
     if (k === 'mall') return { kind: 'mall', name: o.landmark!.name, id: o.landmark!.id };
     if (k === 'busstation') return { kind: 'busstation', name: o.landmark!.name, id: o.landmark!.id };
     if (k === 'racetrack') return { kind: 'circuit', name: o.landmark!.name, id: o.landmark!.id };
+    if (k === 'icerink') return { kind: 'icerink', name: o.landmark!.name, id: o.landmark!.id };
     return null;
   }
 

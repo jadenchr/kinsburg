@@ -90,6 +90,7 @@ export const LANDMARK_HEIGHT: Record<Landmark['kind'], number> = {
   mall: 100,
   busstation: 64,
   racetrack: 90,
+  icerink: 120,
 };
 
 export interface Model {
@@ -329,7 +330,7 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
   let maxHeight = 0;
   objs.forEach((o, i) => {
     if (o.resident) byResident.set(o.resident.id, i);
-    if (o.landmark && (o.landmark.kind === 'windmill' || o.landmark.kind === 'lighthouse' || o.landmark.kind === 'fountain' || o.landmark.kind === 'police' || o.landmark.kind === 'runway' || o.landmark.kind === 'controltower' || o.landmark.kind === 'stadium' || o.landmark.kind === 'base' || o.landmark.kind === 'cricket' || o.landmark.kind === 'busstation' || o.landmark.kind === 'racetrack')) animated.push(i);
+    if (o.landmark && (o.landmark.kind === 'windmill' || o.landmark.kind === 'lighthouse' || o.landmark.kind === 'fountain' || o.landmark.kind === 'police' || o.landmark.kind === 'runway' || o.landmark.kind === 'controltower' || o.landmark.kind === 'stadium' || o.landmark.kind === 'base' || o.landmark.kind === 'cricket' || o.landmark.kind === 'busstation' || o.landmark.kind === 'racetrack' || o.landmark.kind === 'icerink')) animated.push(i);
     maxHeight = Math.max(maxHeight, o.height);
   });
 

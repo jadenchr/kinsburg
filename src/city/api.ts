@@ -97,7 +97,9 @@ export interface BuildingRef {
     // stadium, Fort Kinsburg, the churches and the railway stations
     | 'airport' | 'stadium' | 'fort' | 'church' | 'station'
     // and the cricket ground, the two malls, the bus station and the Grand Prix circuit
-    | 'cricket' | 'mall' | 'busstation' | 'circuit';
+    | 'cricket' | 'mall' | 'busstation' | 'circuit'
+    // and the ice rink
+    | 'icerink';
   name: string;
   /** landmark or station id, for the buildings that are not the only one of their kind */
   id?: string;

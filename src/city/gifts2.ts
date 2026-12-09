@@ -18,7 +18,7 @@ const gl = (sky: SkyState, lit: boolean, b = 0.8) => glassColor(sky, lit, b);
 const tone = (c: string): Tone => ({ top: c, l: c, r: c });
 
 /** A box turned by `ang` (heading in the u,v plane; 0 = along +u). Draws only the faces the camera sees. */
-function obox(
+export function obox(
   ctx: CanvasRenderingContext2D, p: Proj, cu: number, cv: number, len: number, wid: number, ang: number,
   z0: number, z1: number, m: Tone, top = true,
 ): void {
@@ -42,7 +42,7 @@ const softShadow = (ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u0: n
 // ── shared bits ──────────────────────────────────────────────────────────────
 
 /** A pole with a lamp bank; glows at night and throws a cone of light towards (tu, tv). */
-function mast(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u: number, v: number, H: number, detail: number, tu: number, tv: number): void {
+export function mast(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u: number, v: number, H: number, detail: number, tu: number, tv: number): void {
   const x = projX(p, u, v), y0 = projY(p, u, v, 0), y1 = projY(p, u, v, H);
   const pole = material(sky, '#8d96a2').base;
   ctx.beginPath();
@@ -77,7 +77,7 @@ function mast(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u: number, 
 }
 
 /** A round deciduous tree sprite. */
-function roundTree(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u: number, v: number, h: number, seed: number): void {
+export function roundTree(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u: number, v: number, h: number, seed: number): void {
   const x = projX(p, u, v), y = projY(p, u, v, 0), H = h * 64;
   ctx.fillStyle = alpha(sky.palette.edge, 0.16);
   ctx.beginPath();
@@ -104,7 +104,7 @@ function roundTree(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u: num
 
 const BULBS = ['#ff5d4f', '#ffd34f', '#6ad0ff', '#ff9de0', '#9eff7a'];
 /** A fir tree sprite; decorated with baubles, a star and lights at Christmas. */
-function fir(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u: number, v: number, h: number, detail: number, seed: number): void {
+export function fir(ctx: CanvasRenderingContext2D, p: Proj, sky: SkyState, u: number, v: number, h: number, detail: number, seed: number): void {
   const x = projX(p, u, v), y = projY(p, u, v, 0), H = h * 64;
   const xm = xmasOn();
   ctx.fillStyle = alpha(sky.palette.edge, 0.18);

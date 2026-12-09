@@ -373,6 +373,7 @@ export function createTownPanel(): TownPanel {
     }
     if (has('bus-station')) item(go('bus-station', named('bus-station', 'Kinsburg Bus Station')), el('span', { class: 'kb-town-note' }, 'Connects with the trains at Stadium Station.'));
     if (has('circuit')) item(go('circuit', named('circuit', 'Kinsburg Grand Prix Circuit')), el('span', { class: 'kb-town-note' }, 'Free trackside seats.'));
+    if (has('ice-rink')) item(go('ice-rink', named('ice-rink', 'Kinsburg Ice Rink')), el('span', { class: 'kb-town-note' }, 'Free skating under the lights.'));
     if (has('church-st-nicholas')) item(go('church-st-nicholas', named('church-st-nicholas', 'St. Nicholas Church')));
     if (has('church-holy-trinity')) item(go('church-holy-trinity', named('church-holy-trinity', 'Holy Trinity Church')));
     if (!list.childElementCount) return null;

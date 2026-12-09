@@ -469,7 +469,10 @@ function genReserved(seed, cx, cy) {
     pave(13, 12, 4, 5);
     // a park beside the stadium where fans gather before a match
     for (let y = 2; y < 10; y++) for (let x = 11; x < 19; x++) L.t[li(x, y)] = rng() < 0.22 ? C.t : C.p;
+    // and in the park, an open-air ice rink (added later: plots and addresses are unchanged)
+    pave(12, 3, 6, 6);
     lm('stadium', 'Kinsburg Stadium', 'stadium', 2, 2, 7, 6);
+    lm('ice-rink', 'Kinsburg Ice Rink', 'icerink', 12, 3, 6, 6);
     lm('church-st-nicholas', 'St. Nicholas Church', 'church', 3, 12, 2, 3);
     lm('church-holy-trinity', 'Holy Trinity Church', 'church', 14, 13, 2, 3);
   }
@@ -868,7 +871,7 @@ export function toCityData(city, residents, { name = 'Kinsburg', account = 'kins
 
 // ---------------------------------------------------------------- validation & preview
 
-const LANDMARK_KINDS = ['townhall', 'fountain', 'monument', 'lighthouse', 'windmill', 'market', 'police', 'firestation', 'terminal', 'controltower', 'hangar', 'runway', 'stadium', 'base', 'church', 'cricket', 'mall', 'busstation', 'racetrack'];
+const LANDMARK_KINDS = ['townhall', 'fountain', 'monument', 'lighthouse', 'windmill', 'market', 'police', 'firestation', 'terminal', 'controltower', 'hangar', 'runway', 'stadium', 'base', 'church', 'cricket', 'mall', 'busstation', 'racetrack', 'icerink'];
 const PERKS = ['star', 'goldRoof', 'monument', 'street'];
 const HANDLE_RE = /^[a-z0-9._]{1,30}$/; // Instagram: 1-30 chars
 
@@ -953,7 +956,7 @@ export function asciiMap(d, cols = 60, rows = 30) {
   const sx = Math.max(1, Math.ceil(W / cols)), sy = Math.max(1, Math.ceil(H / rows));
   const kindAt = new Map();
   for (const p of d.plots) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) kindAt.set(y * W + x, p.kind === 'house' ? (p.residentId ? '#' : 'o') : p.kind === 'shop' ? '$' : 'C');
-  const lmChar = { townhall: 'H', fountain: 'F', monument: 'M', lighthouse: 'L', windmill: 'W', market: 'K', police: 'P', firestation: 'R', terminal: 'A', controltower: 'A', hangar: 'A', runway: '=', stadium: 'S', base: 'B', church: '+', cricket: 'C', mall: '$', busstation: 'U', racetrack: 'O' };
+  const lmChar = { townhall: 'H', fountain: 'F', monument: 'M', lighthouse: 'L', windmill: 'W', market: 'K', police: 'P', firestation: 'R', terminal: 'A', controltower: 'A', hangar: 'A', runway: '=', stadium: 'S', base: 'B', church: '+', cricket: 'C', mall: '$', busstation: 'U', racetrack: 'O', icerink: 'I' };
   const tileChar = { g: '.', r: '+', w: '~', p: '"', z: '=', f: ',', t: '^', s: ':' };
   const weight = { '#': 1.6, o: 1.2, $: 3, C: 3, '+': 1, '~': 1.2, '"': 1.3, '=': 2, ',': 1, '^': 0.9, ':': 1.1, '.': 0.6 };
   const out = [];
