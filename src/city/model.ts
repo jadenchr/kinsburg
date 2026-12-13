@@ -4,7 +4,7 @@ import { TILE, type CityData, type Landmark, type Plot, type Resident } from '..
 import { houseTop } from './house';
 import { homeTop } from './homes';
 import { HW, HH, hash } from './iso';
-import { assignBuildSites, computeSites, type SecretSpot } from './sites';
+import { assignBuildSites, computeSites, type SecretSpot, type Spot } from './sites';
 import type { BuildInfo, Hold } from './api';
 import { BUILD_HEIGHT, BUILD_SCALE } from './builds';
 import { christmasOn } from '../season';
@@ -216,7 +216,10 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
   const bySecret = new Map<number, number>();
   {
     const sites = computeSites(data);
-    const placed = assignBuildSites(sites, extras.builds);
+    // the town's ferris wheel stands beside the ice rink, not on an ordinary build site
+    const pinned = pinnedBuildSites(data, extras.builds);
+    const placed = assignBuildSites(sites, extras.builds.filter((b) => !pinned.has(b.id)));
+    for (const [id, s] of pinned) placed.set(id, s);
     for (const b of [...extras.builds].sort((a, z) => a.id - z.id)) {
       const site = placed.get(b.id);
       if (!site || byBuild.has(b.id) || occ[site.y * W + site.x] >= 0) continue;
@@ -342,4 +345,16 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
     townhall: data.landmarks.find((l) => l.kind === 'townhall'),
     maxHeight,
   };
+}
+
+/**
+ * Builds with a fixed home instead of a build site: the first ferris wheel goes in the stadium
+ * park, on the open grass just past the Kinsburg Ice Rink (clear of the stadium) (a second one would take a normal site).
+ */
+function pinnedBuildSites(data: CityData, builds: readonly BuildInfo[]): Map<number, Spot> {
+  const out = new Map<number, Spot>();
+  const rink = data.landmarks.find((l) => l.id === 'ice-rink');
+  const wheel = [...builds].filter((b) => b.kind === 'ferris').sort((a, z) => a.id - z.id)[0];
+  if (rink && wheel) out.set(wheel.id, { x: rink.x + rink.w + 1, y: rink.y, chunk: 0 });
+  return out;
 }

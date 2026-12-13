@@ -13,6 +13,7 @@
 // • Reel mode (enterReel, used only behind ?reel=1) turns the loop off and renders
 //   complete frames on demand: no time budget, every visible chunk built, all motion
 //   driven by the reel's own clock.
+import { BUILD_SCALE } from './builds';
 import type { Billboard, BuildInfo, BuildingRef, CreateCityView, Hold, ReelControl, ReelFrame, ReelTarget, SecretRef } from './api';
 import type { CityData, Resident } from '../types';
 import { COLORS, FONTS, alpha, mix, type SkyState } from '../theme';
@@ -673,7 +674,7 @@ export const createCityView: CreateCityView = (canvas) => {
 
   function hitObj(o: Obj, wx: number, wy: number): boolean {
     // Hit the main mass only: spires, flags and blades shouldn't steal taps from the homes behind.
-    const h = o.kind === 'lot' ? (o.hold ? 30 : 4) : o.kind === 'build' ? Math.min(o.height, 64) : o.kind === 'secret' ? 14 : o.kind === 'landmark' ? Math.min(o.height, HIT_MASS[o.landmark!.kind]) : o.kind === 'civic' ? 44 : o.height - 6;
+    const h = o.kind === 'lot' ? (o.hold ? 30 : 4) : o.kind === 'build' ? Math.min(o.height, 64 * (BUILD_SCALE[o.build?.kind ?? ''] ?? 1)) : o.kind === 'secret' ? 14 : o.kind === 'landmark' ? Math.min(o.height, HIT_MASS[o.landmark!.kind]) : o.kind === 'civic' ? 44 : o.height - 6;
     const L = [(o.x - o.y - o.h) * HW, (o.x + o.y + o.h) * HH];
     const T = [(o.x - o.y) * HW, (o.x + o.y) * HH];
     const R = [(o.x + o.w - o.y) * HW, (o.x + o.w + o.y) * HH];

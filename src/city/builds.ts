@@ -25,11 +25,11 @@ const K = {
  * Builds drawn larger than one tile: the whole sprite is scaled around its base point (stands,
  * floodlights and crowd included). BUILD_HEIGHT already includes the scale.
  */
-export const BUILD_SCALE: Record<string, number> = { stadium: 1.8, university: 1.5, herotower: 1.3 };
+export const BUILD_SCALE: Record<string, number> = { stadium: 1.8, university: 1.5, herotower: 1.3, ferris: 2.2 };
 
 /** Height above the ground in world px, for chunk bounds and tap tests. */
 export const BUILD_HEIGHT: Record<string, number> = {
-  pool: 44, fountain: 46, park: 62, playground: 48, ferris: 104, carousel: 72, castle: 92, tower: 114, statue: 92,
+  pool: 44, fountain: 46, park: 62, playground: 48, ferris: 229 /* 104 at scale 1 */, carousel: 72, castle: 92, tower: 114, statue: 92,
   garden: 40, treehouse: 88, cafe: 52, bakery: 58, icecream: 66, pizza: 56, library: 66, museum: 66, stadium: 104 /* 58 at scale 1 */,
   skatepark: 36, shop: 52, ship: 88, cinema: 66, university: 100 /* 66 at scale 1 */, herotower: 290 /* ~222 at scale 1 */,
 };
