@@ -15,6 +15,7 @@ import { PET_NAMES } from '../../shared/residents-format.mjs';
 import { CITY_HOUSES } from '../../shared/city-layout.mjs';
 import { SERVICE_STAFF } from '../../shared/city-layout.mjs';
 import { INCIDENTS } from '../../shared/sim.mjs';
+import { roleOf } from '../../shared/doomsday.mjs';
 
 /** How each building is described, and the comment that gets you a job there. */
 type GiftKind = 'airport' | 'stadium' | 'fort' | 'church' | 'station' | 'cricket' | 'mall' | 'busstation' | 'circuit' | 'icerink';
@@ -453,6 +454,12 @@ export const createUI: CreateUI = (root) => {
     const mayorHandle = pol?.mayor?.handle ?? townInfo?.mayor?.handle;
     if (mayorHandle === resident.handle) perk('kb-perk-mayor', ICONS.crown, 'Mayor');
     if (pol?.election?.candidates.includes(resident.handle)) perk('kb-perk-mayor', ICONS.flag, 'Running for mayor');
+    const doom = townInfo?.doomsday;
+    const part = doom?.cast.find((c) => c.handle === resident.handle.toLowerCase());
+    if (part) {
+      const r = roleOf(part.side, part.role);
+      perk('kb-perk-mayor', ICONS.star, `${part.side === 'hero' ? 'Hero' : 'Villain'}: ${r.name}`);
+    } else if (doom?.waiting.includes(resident.handle.toLowerCase())) perk('kb-perk-mayor', ICONS.flag, 'Drawn for Doomsday');
     if (resident.follower) perk('kb-perk-follower', ICONS.key, 'Follower');
 
     const account = townInfo?.account ?? data.account;

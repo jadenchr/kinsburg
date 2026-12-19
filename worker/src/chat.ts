@@ -4,6 +4,7 @@
 import { CHAT, chatKind, fillChat } from '../../shared/chat-replies.mjs';
 import { JOBS, HOMES, PETS } from '../../shared/residents-format.mjs';
 import { checkHandle } from './city';
+import { doomsdayRoles } from './doomsday';
 import { nextCard, type IgComment } from './instagram';
 import { type Env, intVar, log } from './env';
 
@@ -51,6 +52,7 @@ export async function queueChatReplies(env: Env, comments: IgComment[]) {
     for (const r of rq.results as Array<{ handle: string }>) recent.add(r.handle);
   }
 
+  const doom = todo.some((t) => 'kind' in t.k && t.k.kind === 'doomsday') ? await doomsdayRoles(env, handles) : null;
   const max = intVar(env.IG_CHAT_MAX_PER_SCAN, 60);
   const stmts: D1PreparedStatement[] = [];
   const row = (id: string, handle: string, message: string, status: string, detail: string | null, at?: string) =>
@@ -59,7 +61,7 @@ export async function queueChatReplies(env: Env, comments: IgComment[]) {
   for (const { c, k, handle: { handle, bad } } of todo) {
     let skip: string | null = 'skip' in k ? k.skip : bad ? 'bad handle' : recent.has(handle) ? `already answered @${handle} in the last ${PER_PERSON_HOURS} h` : null;
     if (!skip && out.queued >= max) break; // the rest wait for the next scan
-    const text = skip ? null : await chatText(env, k as Exclude<typeof k, { skip: string }>, handle, residents.get(handle));
+    const text = skip ? null : await chatText(env, k as Exclude<typeof k, { skip: string }>, handle, residents.get(handle), doom);
     if (!skip && !text) skip = 'no template fits';
     if (skip) {
       if (skip === 'move in') continue; // welcomes handle these (processed_comments)
@@ -77,10 +79,15 @@ export async function queueChatReplies(env: Env, comments: IgComment[]) {
 }
 
 /** The kind of reply for this person, then the next template in that kind's deck that fits. */
-async function chatText(env: Env, k: { kind: string; [x: string]: unknown }, handle: string, r: Resident | undefined): Promise<string | null> {
+async function chatText(env: Env, k: { kind: string; [x: string]: unknown }, handle: string, r: Resident | undefined, doom: Awaited<ReturnType<typeof doomsdayRoles>>): Promise<string | null> {
   let kind = k.kind;
   const v: Record<string, string | number | null | undefined> = { h: handle, n: r?.number, thing: k.thing as string, emoji: k.emoji as string, stat: k.stat as string, friend: k.friend as string };
-  if (kind === 'home') {
+  if (kind === 'doomsday') {
+    // no round running: it's just a friendly comment
+    const d = doom?.get(handle);
+    kind = d ? `doom_${d.side}` : doom ? 'doom_missed' : r ? 'hello_resident' : 'hello_new';
+    Object.assign(v, { role: d?.role, emoji: d?.emoji });
+  } else if (kind === 'home') {
     const want = (HOMES as readonly string[]).indexOf(k.home as string);
     const label = String(k.home).charAt(0).toUpperCase() + String(k.home).slice(1);
     kind = r && r.home === want && r.home_no ? 'home_has' : 'home_wait';

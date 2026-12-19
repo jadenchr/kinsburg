@@ -28,6 +28,16 @@ export interface TownPolitics {
   /** the mayor can comment FUND HEALTH / SAFETY / EDUCATION / PARKS once a day */
   fund: { cost: number; boost: number };
 }
+/** Kinsburg Doomsday (shared/doomsday.mjs): drawn residents pick HERO or VILLAIN and get a role. */
+export interface TownDoomsday {
+  id: string;
+  startedAt: string;
+  endsAt: string;
+  /** who picked a side; role is an index into HEROES or VILLAINS */
+  cast: { handle: string; side: 'hero' | 'villain'; role: number }[];
+  /** drawn, but no answer yet */
+  waiting: string[];
+}
 export type PerkKey = 'star' | 'goldRoof' | 'monument' | 'street' | 'poster';
 
 /** Something happening in town (rules in shared/sim.mjs). target = handle of the house it's at. */
@@ -79,6 +89,8 @@ export interface TownInfo {
   homes?: Record<'villa' | 'skyscraper', { limit: number; taken: number }>;
   /** elections, approval and the mayor's fund; missing on an older Worker */
   politics?: TownPolitics;
+  /** the running Doomsday round, or null */
+  doomsday?: TownDoomsday | null;
   /** the city's budget in dollars (shared/economy.mjs); missing on an older Worker */
   cityCash?: TownCash;
 }

@@ -25,6 +25,7 @@ import { drawAnimated, drawEntry, projFor } from './objects';
 import { drawRing } from './house';
 import { createSimOverlay } from './sim-overlay';
 import { createPoliticsOverlay } from './politics-overlay';
+import { createDoomsdayOverlay } from './doomsday-overlay';
 import { createNewcomersOverlay } from './newcomers-overlay';
 import { createTrains, drawRailPart, railTarget, stationAt } from './rail';
 import { christmasOn } from '../season';
@@ -65,6 +66,7 @@ export const createCityView: CreateCityView = (canvas) => {
   let billboards: Billboard[] = [];
   const sim = createSimOverlay();
   const politics = createPoliticsOverlay();
+  const doomsday = createDoomsdayOverlay();
   const newcomers = createNewcomersOverlay();
   const trains = createTrains();
   const reduced = () => !reelMode && motionQuery.matches;
@@ -407,6 +409,7 @@ export const createCityView: CreateCityView = (canvas) => {
       // the trains: above the cars, with only the buildings and station canopies in front repainted over them
       trains.draw(ctx, sky, t, S, v, { reel: reelMode, still: reduced(), front: trainFront });
     }
+    doomsday.draw(ctx, sky, t, S, v, { still: reduced() });
     for (const i of rings) drawHighlight(m.objs[i], ringMs, S);
     if (christmasOn() && !reduced()) {
       // snowfall and Santa's sleigh: light screen-space overlays, driven by the frame time only
@@ -691,6 +694,10 @@ export const createCityView: CreateCityView = (canvas) => {
 
   let detachInput = attachInput(canvas, cam, {
     tap(sx, sy) {
+      // someone flying over: open their card
+      const flyer = doomsday.hit(cam.toWorldX(sx), cam.toWorldY(sy), cam.zoom);
+      const fi = flyer ? model?.byResident.get(flyer) : undefined;
+      if (fi !== undefined && model!.objs[fi].resident) return selectCb(model!.objs[fi].resident!);
       const o = pick(sx, sy);
       // a station, unless a building stands in front of it
       const stn = cityData && model ? stationAt(cityData, cam.toWorldX(sx), cam.toWorldY(sy)) : null;
@@ -756,6 +763,7 @@ export const createCityView: CreateCityView = (canvas) => {
       trains.setData(data);
       sim.setModel(model);
       politics.setModel(model);
+      doomsday.setModel(model);
       newcomers.setModel(model);
       highlight = -1;
       mode = -1;
@@ -817,6 +825,7 @@ export const createCityView: CreateCityView = (canvas) => {
         dropAllChunks();
         model = buildModel(cityData, extras);
         sim.setModel(model);
+        doomsday.setModel(model);
         newcomers.setModel(model);
         highlight = -1;
       } else {
@@ -876,6 +885,10 @@ export const createCityView: CreateCityView = (canvas) => {
     },
     setPolitics(p) {
       politics.setPolitics(p);
+      dirty = true;
+    },
+    setDoomsday(d) {
+      doomsday.setDoomsday(d);
       dirty = true;
     },
     setIncidents(list) {

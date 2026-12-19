@@ -1,7 +1,7 @@
 // Contract for the city renderer. Implemented in src/city/index.ts.
 import type { CityData, Resident } from '../types';
 import type { SkyState } from '../theme';
-import type { TownIncident, TownPolitics } from '../data/town';
+import type { TownDoomsday, TownIncident, TownPolitics } from '../data/town';
 
 /** Something the city built because commenters asked for it (see shared/builds.mjs). */
 export interface BuildInfo {
@@ -74,6 +74,8 @@ export interface CityView {
    * election, and a ballot-box badge over the town hall while voting.
    */
   setPolitics(politics: TownPolitics | null): void;
+  /** Kinsburg Doomsday: residents in costume over the town, and their fights. Null = no round running. */
+  setDoomsday(doomsday: TownDoomsday | null): void;
   /** Sponsor billboards on the town square (rotates every 8 s when there are several). */
   setBillboards(lines: Billboard[]): void;
   /** Called when the user taps/clicks a house (resident) or empty ground (null). */

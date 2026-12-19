@@ -5,7 +5,7 @@ import { skyAt, COLORS, type SkyState } from './theme';
 import { createCityView } from './city';
 import { createUI } from './ui';
 import { loadCity } from './data/load';
-import { loadTown } from './data/town';
+import { loadTown, type TownDoomsday } from './data/town';
 import { SECRETS } from './city/sites';
 
 const canvas = document.getElementById('city') as HTMLCanvasElement;
@@ -59,6 +59,16 @@ function cityDay(data: CityData): number {
 
 const normalise = (q: string) => q.trim().replace(/^@+/, '').toLowerCase();
 
+/** A made-up Doomsday round with the first residents (local dev only). */
+function previewDoomsday(data: CityData): TownDoomsday {
+  const people = data.residents.filter((r) => !r.handle.startsWith('vacant.lot.') && r.handle !== data.account).slice(0, 20).map((r) => r.handle.toLowerCase());
+  return {
+    id: 'preview', startedAt: new Date().toISOString(), endsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+    cast: people.slice(0, 16).map((handle, i) => ({ handle, side: i % 2 ? 'villain' as const : 'hero' as const, role: i >> 1 })),
+    waiting: people.slice(16),
+  };
+}
+
 /** Live city from the Worker API (falls back to the static demo city; ?demo=1 forces it). */
 const load = (): Promise<CityData> => loadCity({ onProgress: (p) => ui.setLoading(p) });
 
@@ -86,6 +96,7 @@ async function start() {
       city.setExtras(town.builds ?? [], town.holds ?? []);
       city.setBesties(town.besties ?? []);
       city.setPolitics(town.politics ?? null);
+      city.setDoomsday(town.doomsday ?? null);
     }
     return void import('./reel').then((m) => m.startReel(city, data, params, town));
   }
@@ -126,11 +137,14 @@ async function start() {
   city.onOpenHouse((h) => ui.toast(`${h.address || 'This house'} is still empty. Comment MOVE IN on @${data.account} for a house of your own 🏡`));
   // town hall: mayor, votes, sponsors (billboards) and perk links. Loads after the map is up.
   const applyTown = (town: Awaited<ReturnType<typeof loadTown>>) => {
+    // ?doomsday=1 on a local dev server: a made-up round, to see the event without starting one
+    if (location.hostname === 'localhost' && params.has('doomsday')) town.doomsday = previewDoomsday(data);
     city.setBillboards(town.sponsors.map((s) => ({ name: s.name, message: s.message })));
     city.setIncidents(town.sim?.open ?? []);
     city.setExtras(town.builds ?? [], town.holds ?? []);
     city.setBesties(town.besties ?? []);
     city.setPolitics(town.politics ?? null);
+    city.setDoomsday(town.doomsday ?? null);
     ui.setTown(town, data);
   };
   loadTown(data.demo).then((town) => {

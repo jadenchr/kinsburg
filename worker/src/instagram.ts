@@ -13,6 +13,7 @@ import type { Row } from '../../shared/residents-format.mjs';
 import { processLifeComments } from './life';
 import { processSimComments } from './sim';
 import { processPoliticsComments } from './politics';
+import { processDoomsdayComments } from './doomsday';
 import { processHomeComments } from './homes';
 import { recordFollowers } from './cash';
 import { queueChatReplies } from './chat';
@@ -335,13 +336,14 @@ export async function pollComments(env: Env) {
   const life = await processLifeComments(env, comments);
   const sim = await processSimComments(env, comments);
   const politics = await processPoliticsComments(env, comments);
+  const doomsday = await processDoomsdayComments(env, comments);
   const homes = await processHomeComments(env, comments);
   // after every command above has run, so the replies can say what actually happened
   const chat = await queueChatReplies(env, comments);
   const follows = await recordFollowers(env, ig);
   const closed = await closeDuePolls(env);
   const healed = await healSnapshots(env);
-  const summary = { media: media.length, mediaTotal, comments: comments.length, fetches: ig.fetches, errors: errors.length, healed, town, cast: cast.cast, life, sim, politics, homes, follows, pollsClosed: closed, ...report, catchUpReplies: catchUp.replied, catchUpQueued: catchUp.queued, chat, buildRequests: buildReqs.requests };
+  const summary = { media: media.length, mediaTotal, comments: comments.length, fetches: ig.fetches, errors: errors.length, healed, town, cast: cast.cast, life, sim, politics, doomsday, homes, follows, pollsClosed: closed, ...report, catchUpReplies: catchUp.replied, catchUpQueued: catchUp.queued, chat, buildRequests: buildReqs.requests };
   log('poll_done', summary);
   if (report.fresh || errors.length) await env.DB.batch([eventStmt(env, 'poll', null, { ...summary, errors: errors.slice(0, 5) })]);
   return summary;
@@ -386,9 +388,10 @@ export async function handleInstagramWebhook(req: Request, env: Env): Promise<Re
     const life = await processLifeComments(env, comments);
     const sim = await processSimComments(env, comments);
     const politics = await processPoliticsComments(env, comments);
+    const doomsday = await processDoomsdayComments(env, comments);
     const homes = await processHomeComments(env, comments);
     const dms = messaging.length ? await handleDms(env, client, messaging) : null;
-    return json({ ok: true, ...report, town, cast: cast.cast, life, sim, politics, homes, dms });
+    return json({ ok: true, ...report, town, cast: cast.cast, life, sim, politics, doomsday, homes, dms });
   } catch (err) {
     log('ig_webhook_failed', { error: String(err) });
     return new Response('retry later', { status: 500 }); // Meta retries for up to 36 h

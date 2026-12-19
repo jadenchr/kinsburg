@@ -4,13 +4,14 @@
 // Two short lines, no links. Templates rotate through a shuffled deck per kind, like the welcomes.
 //
 // Placeholders: {h} handle, {n} resident number, {job} job, {home} villa/skyscraper, {no} home number,
-// {thing} + {emoji} the requested build, {pet}, {stat} the stat the mayor funded, {friend} tagged handle.
+// {thing} + {emoji} the requested build, {role} + {emoji} a Doomsday role, {pet}, {stat} the stat the mayor funded, {friend} tagged handle.
 // A template whose placeholder is unknown is passed over for the next one (see fillChat).
 
 import { parseBuildRequest, BUILD_BY_KIND } from './builds.mjs';
 import { matchesMoveIn, matchesCastMe, parseHomeCommand, parseJobCommand, parsePetCommand } from './residents-format.mjs';
 import { matchesRespond } from './sim.mjs';
 import { matchesRunForMayor, parseFund } from './politics.mjs';
+import { parseSide } from './doomsday.mjs';
 
 const fold = (text) => String(text ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9@._?]+/g, ' ').trim();
 
@@ -66,6 +67,20 @@ export const CHAT = {
   fund: [
     '{stat} funded, Mayor 🏛️\nThe town feels it by tomorrow ✨',
     'Mayor @{h} put the money into {stat} 💰\nWatch the numbers move 📈',
+  ],
+  doom_hero: [
+    'It is official, @{h}: you are {role} {emoji}\nKinsburg is counting on you 💛',
+    '{role} reporting for duty {emoji}\nLook up, @{h}, that is you over the rooftops ✨',
+    'Hero it is 🦸 @{h} is {role} {emoji}\nThe Big Dim does not stand a chance',
+  ],
+  doom_villain: [
+    'Oh no. @{h} is {role} {emoji}\nKinsburg will be keeping an eye on you 👀',
+    'Villain it is 😈 Meet {role} {emoji}\nCause some trouble, @{h}, the town can take it',
+    '{role} has entered Kinsburg {emoji}\nEveryone act natural, it is @{h} 👀',
+  ],
+  doom_missed: [
+    'Not drawn this time, @{h} ☁️\nThe town draws names at random, yours could be next 👀',
+    'Love the spirit, @{h} ✨\nOnly drawn residents get a role, watch for the next draw 🎲',
   ],
   cast: [
     'You are on the casting list, @{h} 🎬\nWatch for a cameo in the Reels ✨',
@@ -132,7 +147,7 @@ const SEEN_ME = /(i see me|i see my|thats me|that s me|that is me|found me|i fou
 
 /**
  * What kind of reply a comment gets, or { skip } with the reason it gets none.
- * @returns {{ kind: string, thing?: string, emoji?: string, home?: string, job?: number, pet?: string, stat?: string, friend?: string } | { skip: string }}
+ * @returns {{ kind: string, thing?: string, emoji?: string, home?: string, job?: number, pet?: string, stat?: string, friend?: string, side?: string } | { skip: string }}
  */
 export function chatKind(text, ownAccount = 'kinsburgtown') {
   const raw = String(text ?? '');
@@ -145,6 +160,8 @@ export function chatKind(text, ownAccount = 'kinsburgtown') {
   if (fund) return { kind: 'fund', stat: fund };
   if (matchesRespond(raw)) return { kind: 'respond' };
   if (matchesCastMe(raw)) return { kind: 'cast' };
+  const side = parseSide(raw);
+  if (side) return { kind: 'doomsday', side };
   const job = parseJobCommand(raw);
   if (job !== null && job !== undefined) return { kind: 'job', job };
   const pet = parsePetCommand(raw);

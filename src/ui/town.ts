@@ -8,6 +8,7 @@ import { BUILD_BY_KIND } from '../../shared/builds.mjs';
 import { buildPrice, money } from '../../shared/economy.mjs';
 import { COINS, INCIDENTS, PET_COIN_PRICE } from '../../shared/sim.mjs';
 import { TERM_DAYS } from '../../shared/politics.mjs';
+import { castOf, roleOf, type Side } from '../../shared/doomsday.mjs';
 
 /** What each perk is, in the words shown to people. Cosmetic only, never power. */
 export const PERK_INFO: { key: PerkKey; name: string; what: string }[] = [
@@ -41,7 +42,7 @@ const html = (s: string) => {
   return t.content;
 };
 
-export type TownSection = 'gifts' | 'move-in' | 'homes' | 'status' | 'vote' | 'support' | 'build' | 'budget';
+export type TownSection = 'doomsday' | 'gifts' | 'move-in' | 'homes' | 'status' | 'vote' | 'support' | 'build' | 'budget';
 
 export interface TownPanel {
   readonly dialog: HTMLDialogElement;
@@ -345,6 +346,33 @@ export function createTownPanel(): TownPanel {
     return section('mayor', 'Mayor', ...kids);
   }
 
+  /** Kinsburg Doomsday: who plays what, and how to answer if the town drew you. */
+  function doomsdaySection(t: TownInfo): HTMLElement | null {
+    const d = t.doomsday;
+    if (!d || !(Date.parse(d.endsAt) > Date.now())) return null;
+    const kids: Node[] = [
+      el('p', {}, "The Big Dim, a giant grumpy cloud, is after the city's lights. The town drew residents at random to pick a side."),
+      el('p', {}, 'Drawn? Comment ', el('b', {}, 'HERO'), ' or ', el('b', {}, 'VILLAIN'), ` on any post by @${t.account} and you get your role. Picks close ${closesIn(d.endsAt)}.`),
+    ];
+    const team = (side: Side, heading: string, none: string) => {
+      const played = d.cast.filter((c) => c.side === side);
+      kids.push(el('h4', { class: 'kb-town-sub' }, `${heading} (${played.length})`));
+      if (!played.length) return void kids.push(el('p', { class: 'kb-town-note' }, none));
+      const list = el('ul', { class: 'kb-requests' });
+      for (const c of played) {
+        const r = roleOf(side, c.role);
+        const name = el('span', { class: 'kb-request-name' }, handleButton(c.handle), el('span', { class: 'kb-town-note' }, `${r.name}. ${r.power}.`));
+        name.style.display = 'grid';
+        list.append(el('li', { class: 'kb-request' }, el('span', { class: 'kb-request-emoji', 'aria-hidden': 'true' }, r.emoji), name));
+      }
+      kids.push(list);
+    };
+    team('hero', 'Heroes', `No heroes yet. ${castOf('hero').length} roles are waiting.`);
+    team('villain', 'Villains', `No villains yet. ${castOf('villain').length} roles are waiting.`);
+    if (d.waiting.length) kids.push(el('h4', { class: 'kb-town-sub' }, `Still to pick (${d.waiting.length})`), handleList(d.waiting, 'Drawn residents who have not picked a side'));
+    return section('doomsday', 'Kinsburg Doomsday', ...kids);
+  }
+
   /** The Christmas gifts: each name flies the camera there. */
   function giftsSection(d: CityData): HTMLElement | null {
     const named = (id: string, fallback: string) => d.landmarks.find((l) => l.id === id)?.name ?? fallback;
@@ -386,6 +414,9 @@ export function createTownPanel(): TownPanel {
     const ig = `https://instagram.com/${t.account}`;
     const link = (href: string, text: string) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
     body.replaceChildren();
+
+    const doomsday = doomsdaySection(t);
+    if (doomsday) body.append(doomsday);
 
     // the Christmas gifts to the town
     const gifts = giftsSection(data);
