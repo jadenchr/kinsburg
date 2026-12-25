@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { JOBS, cityDataFromCompact, decodeShards, matchesMoveIn, parseHomeCommand, parseJobCommand, planRequests } from '../../shared/residents-format.mjs';
 import { validateCityData } from '../../shared/city-layout.mjs';
 import { VILLAINS, parseSide } from '../../shared/doomsday.mjs';
+import { RESOLUTION_MAX, checkResolution, parseResolution } from '../../shared/newyear.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WORKER_PORT = 8797;
@@ -730,10 +731,13 @@ try {
   await castHook(j.drawn.slice(2, 10).map((h, i) => [`d1${i}`, 'hero', h]));
   round = await doom();
   ok(new Set(round.cast.filter((c) => c.side === 'hero').map((c) => c.role)).size === 8, 'all 8 hero roles are given out before one repeats', round.cast);
-  COMMENTS.m2[0].push({ id: 'd30', text: 'HERO', username: j.drawn[11], timestamp: '2026-11-25T10:00:00+0000' }, { id: 'd31', text: 'VILLAIN', username: j.drawn[12], timestamp: new Date(Date.now() + 1000).toISOString() });
+  // two of the drawn who haven't had a reply in the last 6 hours (the draw is random)
+  const answered = new Set((await (await admin('/admin/reply-queue')).json()).replies.filter((x) => x.status !== 'skipped').map((x) => x.handle));
+  const [d30, d31] = j.drawn.slice(10).filter((h) => !answered.has(h));
+  COMMENTS.m2[0].push({ id: 'd30', text: 'HERO', username: d30, timestamp: '2026-11-25T10:00:00+0000' }, { id: 'd31', text: 'VILLAIN', username: d31, timestamp: new Date(Date.now() + 1000).toISOString() });
   await runSchedules();
   round = await doom();
-  ok(!round.cast.some((c) => c.handle === j.drawn[11]) && round.cast.some((c) => c.handle === j.drawn[12] && c.side === 'villain'), 'the comment scan gives roles too, but comments from before the round do not count', round.cast);
+  ok(!round.cast.some((c) => c.handle === d30) && round.cast.some((c) => c.handle === d31 && c.side === 'villain'), 'the comment scan gives roles too, but comments from before the round do not count', round.cast);
   qs = await (await admin('/admin/reply-queue')).json();
   const dr = qs.replies.find((x) => x.comment_id === 'd31');
   ok(dr?.status !== 'skipped' && VILLAINS.some((v) => dr?.message.includes(v.name)), 'and the reply tells them their role', dr);
@@ -741,6 +745,39 @@ try {
   ok(j.drawn.length === 2 && (await doom()).cast.length + (await doom()).waiting.length === 23, 'more residents can be drawn while it runs', j);
   await admin('/admin/doomsday/end', {});
   ok((await doom()) === null, 'ending the round takes it off the map');
+
+  console.log('\nNew Year resolutions: RESOLUTION ... goes on the wish wall');
+  const said = { 'RESOLUTION read 12 books': 'read 12 books', '@kinsburgtown resolution: run a marathon 🏃': 'run a marathon 🏃', 'My 2027 resolution is to call mum': 'to call mum', "New Year's resolution drink water": 'drink water', 'resolusion get a dog': 'get a dog', 'goals for 2027 finish school': 'finish school' };
+  ok(Object.entries(said).every(([t, want]) => parseResolution(t) === want), 'resolutions are understood however they start', Object.entries(said).map(([t]) => parseResolution(t)));
+  ok(!['RESOLUTION', "what's your resolution?", 'the resolution is so bad', 'resolution is so low', 'MOVE IN', 'happy new year'].some(parseResolution), 'questions and talk about picture quality are not resolutions');
+  ok(['read 12 books', 'pass my class', 'save $500', 'wake up at 6:30', 'aprender español', 'learn to cook 🍜'].every((t) => checkResolution(t).ok), 'ordinary resolutions pass the filter');
+  ok(['say shit less', 'f u c k my ex', 'sh1t', 'fuuuck it', 'f**k school', 'kill my boss', 'end my life'].every((t) => checkResolution(t).why === 'rude'), 'rude and violent ones are held, disguised too');
+  ok(['call me 98765 43210', 'follow @spam', 'buy at cheap.com'].every((t) => checkResolution(t).why === 'personal') && checkResolution('мир во всём мире').why === 'unreadable', 'so are ads, phone numbers and scripts the filter cannot read');
+  ok([...checkResolution('play less and study more '.repeat(9)).text].length <= RESOLUTION_MAX, 'long ones are cut short');
+  if (Date.now() >= Date.parse('2026-12-25T00:00:00Z') && Date.now() < Date.parse('2027-01-16T00:00:00Z')) {
+    const wall = async () => (await (await fetch(`${BASE}/api/city/town.json`)).json()).newYear.resolutions;
+    const heldList = async () => (await (await admin('/admin/newyear')).json()).resolutions.filter((x) => x.status === 'held').map((x) => x.handle);
+    const buildsBefore = JSON.stringify((await (await fetch(`${BASE}/api/city/town.json`)).json()).requests);
+    await castHook([['ny1', 'RESOLUTION build a castle', 'third_person'], ['ny2', 'resolution: be a total bitch', 'second.person'], ['ny3', 'RESOLUTION move somewhere', 'nobody.lives.here'], ['ny4', 'love this town', 'friend_a']]);
+    ok(JSON.stringify(await wall()) === JSON.stringify([{ handle: 'third_person', text: 'Build a castle' }]), 'a resident goes on the wall; a rude one and a non-resident do not', await wall());
+    ok(JSON.stringify((await (await fetch(`${BASE}/api/city/town.json`)).json()).requests) === buildsBefore, 'a resolution is not a build request');
+    ok((await heldList()).join() === 'second.person', 'the rude one waits for the owner', await heldList());
+    const spoken = new Set((await (await admin('/admin/reply-queue')).json()).replies.map((x) => x.handle));
+    const quiet = [...living].find((h) => !spoken.has(h) && h !== 'kinsburgtown' && !h.startsWith('vacant.lot.'));
+    const soon = (s) => new Date(Date.now() + s * 1000).toISOString();
+    COMMENTS.m2[0].push({ id: 'ny1', text: 'RESOLUTION build a castle', username: 'third_person', timestamp: soon(-60) }, { id: 'ny5', text: 'RESOLUTION read more', username: quiet, timestamp: soon(5) }, { id: 'ny6', text: 'resolution sleep more', username: quiet, timestamp: soon(9) }, { id: 'ny7', text: 'RESOLUTION old one', username: 'new_person1', timestamp: '2026-11-25T10:00:00+0000' });
+    await runSchedules();
+    let up = await wall();
+    ok(up.length === 2 && up[0].handle === quiet && up[0].text === 'Sleep more', 'the comment scan finds them too, and the latest one counts', up);
+    qs = await (await admin('/admin/reply-queue')).json();
+    ok(['ny5', 'ny6'].some((id) => /wall|official|Pinned|saved/i.test(qs.replies.find((x) => x.comment_id === id)?.message ?? '')), 'and the reply says it is on the wall', qs.replies.filter((x) => x.comment_id.startsWith('ny')));
+    await admin('/admin/newyear', { handle: quiet, show: false });
+    await runSchedules();
+    ok(!(await wall()).some((x) => x.handle === quiet), 'one the owner takes down stays down on the next scan');
+    await admin('/admin/newyear', { handle: 'second.person', show: true });
+    ok((await wall()).some((x) => x.handle === 'second.person'), 'and the owner can show a held one');
+    ok((await admin('/admin/newyear', { handle: 'lurker', show: true })).status === 404 && (await fetch(`${BASE}/admin/newyear`)).status === 401, 'the list needs the admin token and a real resolution');
+  } else ok((await (await fetch(`${BASE}/api/city/town.json`)).json()).newYear === null, 'outside the season there is no wall');
 
   const st = await (await admin('/admin/stats')).json();
   console.log(`\nfinal: ${st.residents} residents, processed comments ${JSON.stringify(st.processedComments)}, stripe ${JSON.stringify(st.stripeEvents)}`);

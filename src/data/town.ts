@@ -38,6 +38,11 @@ export interface TownDoomsday {
   /** drawn, but no answer yet */
   waiting: string[];
 }
+/** New Year (shared/newyear.mjs): residents' resolutions on the wish wall, newest first. */
+export interface TownNewYear {
+  year: number;
+  resolutions: { handle: string; text: string }[];
+}
 export type PerkKey = 'star' | 'goldRoof' | 'monument' | 'street' | 'poster';
 
 /** Something happening in town (rules in shared/sim.mjs). target = handle of the house it's at. */
@@ -91,6 +96,8 @@ export interface TownInfo {
   politics?: TownPolitics;
   /** the running Doomsday round, or null */
   doomsday?: TownDoomsday | null;
+  /** New Year resolutions, or null outside the season */
+  newYear?: TownNewYear | null;
   /** the city's budget in dollars (shared/economy.mjs); missing on an older Worker */
   cityCash?: TownCash;
 }

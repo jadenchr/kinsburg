@@ -109,6 +109,35 @@ html[data-ui='light'] .kb-chip-quiet { background: color-mix(in srgb, var(--pape
 @media (max-width: 359px) {
   .kb-chip-clock { display: none; }
 }
+/* the New Year countdown is the one chip you can press */
+#ui .kb-chip-btn {
+  position: relative;
+  pointer-events: auto;
+  font-family: inherit;
+  cursor: pointer;
+}
+#ui .kb-chip-btn::after { content: ''; position: absolute; inset: -8px 0; }
+.kb-chip-btn .kb-icon { color: var(--gold); }
+
+/* ── The last ten seconds of the year ────────────────────────────────── */
+.kb-count, .kb-hello {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--kb-safe-bottom) + var(--kb-search-h) + 24px);
+  transform: translateX(-50%);
+  z-index: 20;
+  margin: 0;
+  pointer-events: none;
+  text-align: center;
+  font-family: var(--kb-font-display);
+  color: var(--ink);
+  text-shadow: 0 2px 0 var(--paper), 0 0 24px var(--paper), 0 0 6px var(--paper);
+}
+.kb-count { font-size: clamp(96px, 26vw, 168px); line-height: 1; }
+.kb-hello { width: max-content; max-width: calc(100vw - 32px); font-size: clamp(32px, 9vw, 64px); line-height: 1.1; }
+.kb-count-in { animation: kb-count-in 320ms ease-out; }
+@keyframes kb-count-in { from { opacity: 0; transform: translateX(-50%) scale(1.35); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .kb-count-in { animation: none; } }
 
 /* ── Shared surfaces and controls ────────────────────────────────────── */
 .kb-panel {
@@ -511,6 +540,7 @@ dialog.kb-town[open] { display: flex; flex-direction: column; gap: 8px; animatio
 .kb-toast-in { animation: kb-toast-in 240ms ease-out; }
 @keyframes kb-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .kb-toast-in { animation: none; } }
+.kb-wish { display: grid; }
 .kb-link { min-height: 28px; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .kb-requests { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .kb-request { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.3; }

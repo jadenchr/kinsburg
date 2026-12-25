@@ -15,7 +15,7 @@
 //   driven by the reel's own clock.
 import { BUILD_SCALE } from './builds';
 import type { Billboard, BuildInfo, BuildingRef, CreateCityView, Hold, ReelControl, ReelFrame, ReelTarget, SecretRef } from './api';
-import type { CityData, Resident } from '../types';
+import type { CityData, Landmark, Resident } from '../types';
 import { COLORS, FONTS, alpha, mix, type SkyState } from '../theme';
 import { Camera, attachInput } from './camera';
 import { drawGround, eachTile, makeLook, type Look, type Region } from './ground';
@@ -27,8 +27,9 @@ import { createSimOverlay } from './sim-overlay';
 import { createPoliticsOverlay } from './politics-overlay';
 import { createDoomsdayOverlay } from './doomsday-overlay';
 import { createNewcomersOverlay } from './newcomers-overlay';
+import { createNewYearOverlay } from './newyear-overlay';
 import { createTrains, drawRailPart, railTarget, stationAt } from './rail';
-import { christmasOn } from '../season';
+import { christmasOn, cityNow, newYearAt, reelNow } from '../season';
 import { drawSleigh, drawSnowfall, drawTwinkle, setTreeHidden } from './xmas';
 
 interface Chunk {
@@ -67,6 +68,7 @@ export const createCityView: CreateCityView = (canvas) => {
   const sim = createSimOverlay();
   const politics = createPoliticsOverlay();
   const doomsday = createDoomsdayOverlay();
+  const newyear = createNewYearOverlay();
   const newcomers = createNewcomersOverlay();
   const trains = createTrains();
   const reduced = () => !reelMode && motionQuery.matches;
@@ -296,6 +298,7 @@ export const createCityView: CreateCityView = (canvas) => {
     }
     const pal = sky.palette;
     const t = reduced() ? 0 : now;
+    const clock = reelMode ? reelNow(now) : cityNow(); // New Year runs on the viewer's clock
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, pal.skyTop);
     g.addColorStop(1, pal.skyBottom);
@@ -408,8 +411,10 @@ export const createCityView: CreateCityView = (canvas) => {
       if (!hideNewcomers) newcomers.draw(ctx, sky, t, S, v, opts);
       // the trains: above the cars, with only the buildings and station canopies in front repainted over them
       trains.draw(ctx, sky, t, S, v, { reel: reelMode, still: reduced(), front: trainFront });
+      newyear.draw(ctx, sky, t, S, v, { ...opts, still: reduced(), now: clock });
     }
     doomsday.draw(ctx, sky, t, S, v, { still: reduced() });
+    if (S >= 0.3) newyear.air(ctx, sky, t, S, v, { still: reduced(), now: clock });
     for (const i of rings) drawHighlight(m.objs[i], ringMs, S);
     if (christmasOn() && !reduced()) {
       // snowfall and Santa's sleigh: light screen-space overlays, driven by the frame time only
@@ -417,6 +422,10 @@ export const createCityView: CreateCityView = (canvas) => {
       drawSnowfall(ctx, W, H, dpr, t, cam.x, cam.y, S, sky);
       drawSleigh(ctx, W, H, dpr, t, sky, reelMode, sleigh);
     }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    newyear.sky(ctx, W, H, dpr, t, sky, { still: reduced(), now: clock });
+    ctx.restore();
   }
 
   /**
@@ -511,7 +520,9 @@ export const createCityView: CreateCityView = (canvas) => {
     const th = model?.townhall;
     if (!billboards.length || !th || !sky) return;
     const b = billboards[Math.floor(t / 8000) % billboards.length];
-    const gx = th.x - 2, gy = th.y + th.h + 4.2;
+    // the New Year stage takes its corner of the square for a while, so it moves in front of the market
+    const ny = model!.objs.some((o) => o.ny?.part === 'stage');
+    const gx = ny ? th.x + 5.3 : th.x - 2, gy = th.y + th.h + (ny ? 5.9 : 4.2);
     const x = (gx - gy) * HW, y = (gx + gy) * HH + HH;
     const pal = sky.palette;
     const w = 124, h = 52, post = 34;
@@ -610,7 +621,8 @@ export const createCityView: CreateCityView = (canvas) => {
   function needsFrame(now: number): boolean {
     const moving = cam.step(now);
     if (moving || cam.rev !== lastRev || dirty || pendingWork) return true;
-    if (reduced()) return false;
+    // reduced motion: only the countdown still moves, once a second
+    if (reduced()) return !!newYearAt(cityNow()) && now - lastDraw > 1000;
     // ambient animation: 30 fps is plenty when nothing is moving
     return now - lastDraw > 32;
   }
@@ -650,6 +662,7 @@ export const createCityView: CreateCityView = (canvas) => {
     if (k === 'busstation') return { kind: 'busstation', name: o.landmark!.name, id: o.landmark!.id };
     if (k === 'racetrack') return { kind: 'circuit', name: o.landmark!.name, id: o.landmark!.id };
     if (k === 'icerink') return { kind: 'icerink', name: o.landmark!.name, id: o.landmark!.id };
+    if (o.ny) return { kind: 'newyear', name: o.ny.name };
     return null;
   }
 
@@ -694,8 +707,8 @@ export const createCityView: CreateCityView = (canvas) => {
 
   let detachInput = attachInput(canvas, cam, {
     tap(sx, sy) {
-      // someone flying over: open their card
-      const flyer = doomsday.hit(cam.toWorldX(sx), cam.toWorldY(sy), cam.zoom);
+      // someone flying over, or a lantern with their name: open their card
+      const flyer = doomsday.hit(cam.toWorldX(sx), cam.toWorldY(sy), cam.zoom) ?? newyear.hit(cam.toWorldX(sx), cam.toWorldY(sy), cam.zoom);
       const fi = flyer ? model?.byResident.get(flyer) : undefined;
       if (fi !== undefined && model!.objs[fi].resident) return selectCb(model!.objs[fi].resident!);
       const o = pick(sx, sy);
@@ -764,6 +777,7 @@ export const createCityView: CreateCityView = (canvas) => {
       sim.setModel(model);
       politics.setModel(model);
       doomsday.setModel(model);
+      newyear.setModel(model);
       newcomers.setModel(model);
       highlight = -1;
       mode = -1;
@@ -795,14 +809,19 @@ export const createCityView: CreateCityView = (canvas) => {
     focusResident: focus,
     focusLandmark(id) {
       if (!model || !cityData) return;
-      const lm = cityData.landmarks.find((l) => l.id === id);
+      const lm = id === 'new-year' ? model.objs.find((o) => o.ny?.part === 'tower') : cityData.landmarks.find((l) => l.id === id);
       let cx: number, cy: number, h: number, size: number;
       if (lm) {
         const gx = lm.x + lm.w / 2, gy = lm.y + lm.h / 2;
         cx = (gx - gy) * HW;
         cy = (gx + gy) * HH;
-        h = LANDMARK_HEIGHT[lm.kind] ?? 60;
+        h = 'ny' in lm ? lm.height : LANDMARK_HEIGHT[(lm as Landmark).kind] ?? 60;
         size = lm.w + lm.h;
+        if (id === 'new-year') {
+          // the stage and the crowd on one side, the drone show on the other
+          cx += 66;
+          size = 4.4;
+        }
       } else {
         const t = railTarget(cityData, id);
         if (!t) return;
@@ -826,6 +845,7 @@ export const createCityView: CreateCityView = (canvas) => {
         model = buildModel(cityData, extras);
         sim.setModel(model);
         doomsday.setModel(model);
+        newyear.setModel(model);
         newcomers.setModel(model);
         highlight = -1;
       } else {
@@ -889,6 +909,10 @@ export const createCityView: CreateCityView = (canvas) => {
     },
     setDoomsday(d) {
       doomsday.setDoomsday(d);
+      dirty = true;
+    },
+    setNewYear(n) {
+      newyear.setNewYear(n);
       dirty = true;
     },
     setIncidents(list) {

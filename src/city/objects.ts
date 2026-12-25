@@ -11,6 +11,7 @@ import { drawBuild, drawHoldSign, drawSecret } from './builds';
 import { isTreeHidden, drawLights, drawTree, setSnowSky, snowFace, snowMat, snowTop, xmasOn } from './xmas';
 import { animBase, animRunway, animStadium, animTower, drawBase, drawChurch, drawControlTower, drawHangar, drawRunway, drawStadium, drawTerminal } from './gifts';
 import { animIceRink, drawIceRink } from './gifts3';
+import { drawNewYear } from './newyear';
 import { animBusStation, animCircuit, animCricket, drawBusStation, drawCircuit, drawCricket, drawMall } from './gifts2';
 import { drawFireStation, drawHospital, drawPet, drawPoliceStation, drawSchool, drawStationLights, drawVet, hipRoof, windowRow } from './services';
 
@@ -28,6 +29,9 @@ export function drawEntry(ctx: CanvasRenderingContext2D, o: Obj, look: Look, det
   switch (o.kind) {
     case 'xmastree':
       if (!isTreeHidden()) drawTree(ctx, o, sky, detail, projFor(o));
+      return;
+    case 'newyear':
+      drawNewYear(ctx, o, sky, detail, projFor(o));
       return;
     case 'house': {
       const p = projFor(o);

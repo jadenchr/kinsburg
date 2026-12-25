@@ -12,6 +12,7 @@ import { matchesMoveIn, matchesCastMe, parseHomeCommand, parseJobCommand, parseP
 import { matchesRespond } from './sim.mjs';
 import { matchesRunForMayor, parseFund } from './politics.mjs';
 import { parseSide } from './doomsday.mjs';
+import { asksResolution, parseResolution } from './newyear.mjs';
 
 const fold = (text) => String(text ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9@._?]+/g, ' ').trim();
 
@@ -81,6 +82,20 @@ export const CHAT = {
   doom_missed: [
     'Not drawn this time, @{h} ☁️\nThe town draws names at random, yours could be next 👀',
     'Love the spirit, @{h} ✨\nOnly drawn residents get a role, watch for the next draw 🎲',
+  ],
+  resolution_ok: [
+    'It is on the wish wall, @{h} 🎆\nThe whole town can read it now 👀',
+    'Pinned to the wall in the town square ✨\nThe whole town is rooting for you, #{n} 💛',
+    'Resolution saved, @{h} 📌\nTap your house to see it on your card 🏡',
+    'Now it is official, #{n} 🎉\nKinsburg heard you, see you in 2027 ✨',
+  ],
+  resolution_new: [
+    'Love that one ✨ Comment MOVE IN first\nThen it goes up on the wish wall, @{h} 🎆',
+    'Great resolution 🎆 It needs a house to hang on\nComment MOVE IN and it goes up too 🏡',
+  ],
+  resolution_how: [
+    'Comment RESOLUTION and then yours, @{h} 📌\nIt goes up on the wish wall in the town square 🎆',
+    'Start with the word RESOLUTION, then write it ✨\nThe whole town will see it on the wall 🎆',
   ],
   cast: [
     'You are on the casting list, @{h} 🎬\nWatch for a cameo in the Reels ✨',
@@ -156,6 +171,9 @@ export function chatKind(text, ownAccount = 'kinsburgtown') {
   if (matchesMoveIn(raw)) return { skip: 'move in' }; // welcomes handle these
   if (matchesRunForMayor(raw)) return { skip: 'election' };
   for (const [re, why] of SKIP) if (re.test(t)) return { skip: why };
+  // before the commands: "RESOLUTION build a castle" is a resolution
+  if (parseResolution(raw)) return { kind: 'resolution' };
+  if (asksResolution(raw)) return { kind: 'resolution_how' };
   const fund = parseFund(raw);
   if (fund) return { kind: 'fund', stat: fund };
   if (matchesRespond(raw)) return { kind: 'respond' };

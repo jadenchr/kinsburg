@@ -7,7 +7,8 @@ import { HW, HH, hash } from './iso';
 import { assignBuildSites, computeSites, type SecretSpot, type Spot } from './sites';
 import type { BuildInfo, Hold } from './api';
 import { BUILD_HEIGHT, BUILD_SCALE } from './builds';
-import { christmasOn } from '../season';
+import { christmasOn, cityNow, newYearAt } from '../season';
+import { newYearSpots, type NyPart } from './newyear';
 import { TREE_HEIGHT, TREE_REACH, pickTreeTile } from './xmas';
 import { addRail, type RailPart } from './rail';
 
@@ -32,7 +33,7 @@ const CODE: Record<string, number> = {
   [TILE.sand]: T_SAND,
 };
 
-export type ObjKind = 'house' | 'lot' | 'shop' | 'civic' | 'landmark' | 'trees' | 'bush' | 'lamp' | 'build' | 'secret' | 'xmastree' | 'rail';
+export type ObjKind = 'house' | 'lot' | 'shop' | 'civic' | 'landmark' | 'trees' | 'bush' | 'lamp' | 'build' | 'secret' | 'xmastree' | 'rail' | 'newyear';
 
 export interface Obj {
   kind: ObjKind;
@@ -54,6 +55,8 @@ export interface Obj {
   rail?: RailPart;
   /** a request the city built (kind 'build') */
   build?: BuildInfo;
+  /** part of the New Year square (kind 'newyear'), and the year it welcomes */
+  ny?: { part: NyPart; year: number; name: string };
   /** a hidden spot (kind 'secret') */
   secret?: SecretSpot;
   /** an empty lot kept for a bestie (kind 'lot'): the resident number it is held under */
@@ -238,6 +241,14 @@ export function buildModel(data: CityData, extras: Extras = { builds: [], holds:
     const th = data.landmarks.find((l) => l.kind === 'townhall');
     const spot = pickTreeTile({ W, H, tile, occ, townhall: th }, T_PLAZA, [...sites.builds, ...sites.secrets], data.landmarks);
     if (spot) add({ kind: 'xmastree', x: spot.x, y: spot.y, w: 1, h: 1, seed: (spot.x * 73856093) ^ (spot.y * 19349663), height: TREE_HEIGHT, reach: TREE_REACH }, true);
+  }
+
+  // New Year: the clock tower, stage, wish wall and food carts on the town square
+  const ny = newYearAt(cityNow());
+  if (ny) {
+    const free = (x: number, y: number) => at(x, y) === T_PLAZA && occ[y * W + x] < 0;
+    for (const s of newYearSpots(data.landmarks.find((l) => l.kind === 'townhall'), free))
+      add({ kind: 'newyear', x: s.x, y: s.y, w: s.w, h: s.h, seed: s.dx * 31 + s.dy, height: s.height, reach: s.reach, ny: { part: s.part, year: ny.year, name: s.name } }, true);
   }
 
   // the elevated railway: one object per tile, depth-sorted with the buildings (see rail.ts)

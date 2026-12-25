@@ -9,6 +9,7 @@ import { buildPrice, money } from '../../shared/economy.mjs';
 import { COINS, INCIDENTS, PET_COIN_PRICE } from '../../shared/sim.mjs';
 import { TERM_DAYS } from '../../shared/politics.mjs';
 import { castOf, roleOf, type Side } from '../../shared/doomsday.mjs';
+import { cityNow, newYearAt } from '../season';
 
 /** What each perk is, in the words shown to people. Cosmetic only, never power. */
 export const PERK_INFO: { key: PerkKey; name: string; what: string }[] = [
@@ -42,7 +43,10 @@ const html = (s: string) => {
   return t.content;
 };
 
-export type TownSection = 'doomsday' | 'gifts' | 'move-in' | 'homes' | 'status' | 'vote' | 'support' | 'build' | 'budget';
+/** Resolutions listed in the panel; the rest are on people's cards. */
+const WISHES_SHOWN = 40;
+
+export type TownSection = 'new-year' | 'doomsday' | 'gifts' | 'move-in' | 'homes' | 'status' | 'vote' | 'support' | 'build' | 'budget';
 
 export interface TownPanel {
   readonly dialog: HTMLDialogElement;
@@ -346,6 +350,40 @@ export function createTownPanel(): TownPanel {
     return section('mayor', 'Mayor', ...kids);
   }
 
+  /** New Year: what's on, how to get on the wish wall, and everyone's resolutions. */
+  function newYearSection(t: TownInfo): HTMLElement | null {
+    const now = newYearAt(cityNow()), wall = t.newYear;
+    if (!now && !wall) return null;
+    const year = now?.year ?? wall!.year;
+    const kids: Node[] = [];
+    if (now) {
+      const fly = el('button', { type: 'button', class: 'kb-gift-btn' }, 'Fly to the clock tower');
+      fly.addEventListener('click', () => gotoCbs.forEach((cb) => cb('new-year')));
+      kids.push(
+        el('p', {}, now.left > 0
+          ? `At midnight, your time, the ball drops on the clock tower and the fireworks start. From the evening of 31 December there is a street party, lanterns with residents' names and a drone show.`
+          : `${year} is here. The clock tower, the stage and the wish wall stay up until 6 January.`),
+        el('p', {}, fly),
+      );
+    }
+    if (!wall) return section('new-year', `New Year ${year}`, ...kids);
+    kids.push(
+      el('h4', { class: 'kb-town-sub' }, 'Wish wall'),
+      el('p', {}, 'Live here? Comment ', el('b', {}, 'RESOLUTION'), ` and your ${year} resolution on any post by @${t.account}, for example `, el('b', {}, 'RESOLUTION read 12 books'), '. It goes on the wall and on your card. Comment again to change it.'),
+    );
+    if (wall.resolutions.length) {
+      const list = el('ul', { class: 'kb-requests' });
+      for (const r of wall.resolutions.slice(0, WISHES_SHOWN)) {
+        const line = el('span', { class: 'kb-request-name kb-wish' }, handleButton(r.handle), el('span', { class: 'kb-town-note' }, r.text));
+        list.append(el('li', { class: 'kb-request' }, line));
+      }
+      kids.push(list);
+      const more = wall.resolutions.length - WISHES_SHOWN;
+      if (more > 0) kids.push(el('p', { class: 'kb-town-note' }, `and ${more.toLocaleString()} more. Search an @ to read theirs.`));
+    } else kids.push(el('p', { class: 'kb-town-note' }, 'No resolutions yet. Yours could be the first.'));
+    return section('new-year', `New Year ${year}`, ...kids);
+  }
+
   /** Kinsburg Doomsday: who plays what, and how to answer if the town drew you. */
   function doomsdaySection(t: TownInfo): HTMLElement | null {
     const d = t.doomsday;
@@ -414,6 +452,9 @@ export function createTownPanel(): TownPanel {
     const ig = `https://instagram.com/${t.account}`;
     const link = (href: string, text: string) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
     body.replaceChildren();
+
+    const newYear = newYearSection(t);
+    if (newYear) body.append(newYear);
 
     const doomsday = doomsdaySection(t);
     if (doomsday) body.append(doomsday);
@@ -575,7 +616,8 @@ export function createTownPanel(): TownPanel {
       render();
       if (!dialog.open) dialog.show();
       const target = sec ? body.querySelector<HTMLElement>(`#kb-town-${sec}`) : null;
-      if (target) target.scrollIntoView({ block: 'start' });
+      // scroll the list only: scrollIntoView would also push the title and Close out of the panel
+      if (target) body.scrollTop += target.getBoundingClientRect().top - body.getBoundingClientRect().top;
       else body.scrollTop = 0;
       title.focus({ preventScroll: true });
     },

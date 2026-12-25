@@ -16,6 +16,7 @@ import { CITY_HOUSES } from '../../shared/city-layout.mjs';
 import { SERVICE_STAFF } from '../../shared/city-layout.mjs';
 import { INCIDENTS } from '../../shared/sim.mjs';
 import { roleOf } from '../../shared/doomsday.mjs';
+import { countdownText } from '../season';
 
 /** How each building is described, and the comment that gets you a job there. */
 type GiftKind = 'airport' | 'stadium' | 'fort' | 'church' | 'station' | 'cricket' | 'mall' | 'busstation' | 'circuit' | 'icerink';
@@ -44,7 +45,7 @@ const GIFT_COPY: Record<GiftKind, { what: string; line: (b: BuildingRef) => stri
 };
 const GIFT_NOTE = 'A Christmas gift to Kinsburg, free for every resident.';
 
-const BUILDING_COPY: Record<Exclude<BuildingRef['kind'], 'townhall' | GiftKind>, { what: string; command: string }> = {
+const BUILDING_COPY: Record<Exclude<BuildingRef['kind'], 'townhall' | 'newyear' | GiftKind>, { what: string; command: string }> = {
   hospital: { what: 'Hospital', command: 'JOB DOCTOR or JOB NURSE' },
   school: { what: 'School', command: 'JOB TEACHER' },
   library: { what: 'Library', command: 'JOB LIBRARIAN' },
@@ -95,7 +96,18 @@ export const createUI: CreateUI = (root) => {
   const secretChip = el('li', { class: 'kb-chip kb-chip-quiet', hidden: '' });
   const demoChip = el('li', { class: 'kb-chip kb-chip-quiet', hidden: '' });
   demoChip.textContent = 'Sample residents';
-  stats.append(dayChip, popChip, clockChip, secretChip, demoChip);
+  // New Year: the countdown flies to the clock tower
+  const nyItem = el('li', { hidden: '' });
+  const nyBtn = el('button', { type: 'button', class: 'kb-chip kb-chip-btn' }, ICONS.star);
+  const nyText = el('span');
+  nyBtn.append(nyText, el('span', { class: 'kb-vh' }, '. Fly to the clock tower'));
+  nyItem.append(nyBtn);
+  nyBtn.addEventListener('click', () => landmarkCbs.forEach((cb) => cb('new-year')));
+  // the last ten seconds, large; the greeting is announced once, the numbers are not
+  const nyCount = el('div', { class: 'kb-count', 'aria-hidden': 'true', hidden: '' });
+  const nyHello = el('p', { class: 'kb-hello', role: 'status', 'aria-live': 'polite', hidden: '' });
+  let nyLeft = Infinity; // seconds left at the last call
+  stats.append(dayChip, popChip, clockChip, nyItem, secretChip, demoChip);
   const townBtn = el('button', { type: 'button', class: 'kb-btn kb-btn-secondary kb-town-btn' }, ICONS.flag);
   townBtn.append(document.createTextNode('Town hall'));
   top.append(wordmark, stats, townBtn);
@@ -196,7 +208,7 @@ export const createUI: CreateUI = (root) => {
   splashInner.append(splashMark, loading, errorBox);
   splash.append(splashInner);
 
-  root.append(top, notFound, form, card, town.dialog, toastEl, splash);
+  root.append(top, notFound, form, card, town.dialog, nyCount, nyHello, toastEl, splash);
   town.onSelect((handle) => {
     town.close();
     searchCbs.forEach((cb) => cb(handle));
@@ -345,7 +357,7 @@ export const createUI: CreateUI = (root) => {
   }
 
   function fillBuilding(b: BuildingRef, data: CityData) {
-    if (b.kind === 'townhall') return;
+    if (b.kind === 'townhall' || b.kind === 'newyear') return;
     if (isGift(b.kind)) return fillGift(b, GIFT_COPY[b.kind]);
     const copy = BUILDING_COPY[b.kind];
     cardTitle.textContent = b.name;
@@ -416,6 +428,8 @@ export const createUI: CreateUI = (root) => {
     if (address) fact(ICONS.pin, 'Address: ', address);
     fact(ICONS.work, 'Job: ', resident.job);
     fact(ICONS.key, '', `Moved in on Day ${resident.joinedDay.toLocaleString()}`);
+    const wish = townInfo?.newYear?.resolutions.find((x) => x.handle === resident.handle.toLowerCase());
+    if (wish) fact(ICONS.star, '', `${townInfo!.newYear!.year} resolution: ${wish.text}`);
     const storeys = 1 + (resident.level ?? 0);
     if (storeys > 1) fact(ICONS.roof, '', `${storeys}-storey house`);
     if (resident.home) fact(resident.home === 'villa' ? ICONS.villa : ICONS.tower, 'Home: ', `${resident.home === 'villa' ? 'Villa' : 'Skyscraper'}${resident.homeNo ? ` #${resident.homeNo} of ${townInfo?.homes?.[resident.home]?.limit ?? 100}` : ''}`);
@@ -527,6 +541,30 @@ export const createUI: CreateUI = (root) => {
       clockTime.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       clockTime.dateTime = now.toISOString();
     },
+    setNewYear(ny) {
+      const secs = ny ? Math.ceil(ny.left / 1000) : Infinity;
+      // the countdown, then a greeting for two days
+      nyItem.hidden = !ny || secs <= -2 * 86_400;
+      if (ny) nyText.textContent = secs > 0 ? `${ny.year} in ${countdownText(ny.left)}` : `Happy New Year ${ny.year}`;
+      if (secs === 60 && nyLeft > 60) ui.toast('One minute to go. Tap the countdown to watch the ball drop.');
+      const last = secs > 0 && secs <= 10;
+      nyCount.hidden = !last;
+      if (last && nyCount.textContent !== String(secs)) {
+        nyCount.textContent = String(secs);
+        nyCount.classList.remove('kb-count-in');
+        void nyCount.offsetWidth;
+        nyCount.classList.add('kb-count-in');
+      }
+      // only for someone who was here when it struck
+      if (ny && secs <= 0 && nyLeft > 0 && nyLeft < 60) {
+        nyHello.textContent = `Happy New Year ${ny.year}!`;
+        nyHello.hidden = false;
+        window.setTimeout(() => {
+          nyHello.hidden = true;
+        }, 9000);
+      }
+      nyLeft = secs;
+    },
     openResident(resident, data) {
       setDemo(!!data.demo);
       hideNotFound();
@@ -538,6 +576,7 @@ export const createUI: CreateUI = (root) => {
     },
     openBuilding(building, data) {
       if (building.kind === 'townhall') return ui.openTown();
+      if (building.kind === 'newyear') return ui.openTown('new-year');
       hideNotFound();
       current = null;
       fillBuilding(building, data);

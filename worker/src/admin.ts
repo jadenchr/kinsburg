@@ -16,6 +16,7 @@
 //   GET  /admin/gifts   who got the Christmas present (150 coins, pays itself on 25 December)
 //   GET  /admin/goal | POST /admin/goal { kind, target } | { clear }   the public follower goal (a build at N followers)
 //   GET  /admin/doomsday | POST .../start { count?, hours? } | .../draw { count } | .../end   Kinsburg Doomsday
+//   GET  /admin/newyear | POST /admin/newyear { handle, show }   New Year resolutions: held ones, show or hide one
 //   GET  /admin/cast | POST /admin/cast { handle, remove? }   who may appear in videos (CAST ME)
 //   GET  /admin/stats
 import { shardOf } from '../../shared/residents-format.mjs';
@@ -33,6 +34,7 @@ import { lifeAdmin } from './life';
 import { simAdmin } from './sim';
 import { politicsAdmin } from './politics';
 import { doomsdayAdmin } from './doomsday';
+import { newYearAdmin } from './newyear';
 import { homesAdmin } from './homes';
 
 export async function handleAdmin(req: Request, env: Env, path: string): Promise<Response> {
@@ -49,6 +51,7 @@ export async function handleAdmin(req: Request, env: Env, path: string): Promise
   if (req.method === 'GET' && path === '/admin/cash') return cashAdmin(env, req, null);
   if (req.method === 'GET' && path === '/admin/gifts') return giftsAdmin(env, req, null);
   if (req.method === 'GET' && path === '/admin/doomsday') return (await doomsdayAdmin(env, req, path, null))!;
+  if (req.method === 'GET' && path === '/admin/newyear') return newYearAdmin(env, req, null);
   if (req.method === 'GET' && path === '/admin/goal') return goalAdmin(env, req, null);
   if (req.method === 'PUT' && path.startsWith('/admin/media/')) return putMedia(req, env, path);
   if (req.method !== 'POST') return json({ error: 'not found' }, 404);
@@ -69,6 +72,7 @@ export async function handleAdmin(req: Request, env: Env, path: string): Promise
   if (politics) return politics;
   const doomsday = await doomsdayAdmin(env, req, path, body);
   if (doomsday) return doomsday;
+  if (path === '/admin/newyear') return newYearAdmin(env, req, body);
   const homes = await homesAdmin(env, path, body);
   if (homes) return homes;
   const town = await townAdmin(env, path, body);

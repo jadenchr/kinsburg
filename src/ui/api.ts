@@ -5,6 +5,7 @@ import type { BuildInfo, BuildingRef } from '../city/api';
 import type { SkyState } from '../theme';
 import type { TownInfo } from '../data/town';
 import type { TownSection } from './town';
+import type { NewYear } from '../season';
 
 export interface CityStats {
   /** city day number, Day 1 = founding day */
@@ -24,6 +25,8 @@ export interface AppUI {
   setStats(stats: CityStats): void;
   /** Re-tint the UI for the time of day and update the clock. */
   setSky(sky: SkyState, now: Date): void;
+  /** The New Year countdown chip and the last ten seconds; null outside the season. Call once a second. */
+  setNewYear(newYear: NewYear | null): void;
   /** Open the resident card. */
   openResident(resident: Resident, data: CityData): void;
   /** Open the card for a city building: who works there and how to join them. */

@@ -1,7 +1,7 @@
 // Contract for the city renderer. Implemented in src/city/index.ts.
 import type { CityData, Resident } from '../types';
 import type { SkyState } from '../theme';
-import type { TownDoomsday, TownIncident, TownPolitics } from '../data/town';
+import type { TownDoomsday, TownIncident, TownNewYear, TownPolitics } from '../data/town';
 
 /** Something the city built because commenters asked for it (see shared/builds.mjs). */
 export interface BuildInfo {
@@ -59,7 +59,7 @@ export interface CityView {
   focusResident(id: string): void;
   /**
    * Smoothly pan + zoom to a Christmas-gift landmark by its landmark id ('airport', 'stadium', 'fort',
-   * 'church-st-nicholas'…), a station id ('station-east'…) or 'railway' (the first station).
+   * 'church-st-nicholas'…), a station id ('station-east'…), 'railway' (the first station) or 'new-year' (the clock tower).
    */
   focusLandmark(id: string): void;
   /** Remove the highlight (e.g. when the card closes). */
@@ -76,6 +76,8 @@ export interface CityView {
   setPolitics(politics: TownPolitics | null): void;
   /** Kinsburg Doomsday: residents in costume over the town, and their fights. Null = no round running. */
   setDoomsday(doomsday: TownDoomsday | null): void;
+  /** New Year: the resolutions pinned to the wish wall. The rest follows the viewer's clock (src/season.ts). */
+  setNewYear(newYear: TownNewYear | null): void;
   /** Sponsor billboards on the town square (rotates every 8 s when there are several). */
   setBillboards(lines: Billboard[]): void;
   /** Called when the user taps/clicks a house (resident) or empty ground (null). */
@@ -101,7 +103,9 @@ export interface BuildingRef {
     // and the cricket ground, the two malls, the bus station and the Grand Prix circuit
     | 'cricket' | 'mall' | 'busstation' | 'circuit'
     // and the ice rink
-    | 'icerink';
+    | 'icerink'
+    // and the New Year square: clock tower, stage, wish wall, food carts
+    | 'newyear';
   name: string;
   /** landmark or station id, for the buildings that are not the only one of their kind */
   id?: string;

@@ -148,8 +148,9 @@ export default {
     } catch (err) {
       log('builds_failed', { error: String(err) });
     }
-    // the city simulation steps every 15 minutes, even when Instagram is unreachable
-    for (const [name, step] of [['sim', () => simTick(env)], ['politics', () => politicsTick(env)], ['announce', () => flushAnnouncements(env)], ['gifts', () => christmasGifts(env)]] as const) {
+    // the city simulation steps every 15 minutes, even when Instagram is unreachable (the tests pay the
+    // Christmas present themselves at a set time, so running them on Christmas Day changes nothing)
+    for (const [name, step] of [['sim', () => simTick(env)], ['politics', () => politicsTick(env)], ['announce', () => flushAnnouncements(env)], ['gifts', async () => { if (env.TEST_CLOCK !== '1') await christmasGifts(env); }]] as const) {
       try {
         await step();
       } catch (err) {

@@ -4,6 +4,7 @@
 // Following @kinsburgtown is encouraged, never required: a house never depends on it.
 import { getCashPublic } from './cash';
 import { getDoomsday } from './doomsday';
+import { getNewYear } from './newyear';
 import { getBuildsPublic } from './builds';
 import { LEVEL_AT, levelFor } from '../../shared/residents-format.mjs';
 import type { Row } from '../../shared/residents-format.mjs';
@@ -327,6 +328,7 @@ export async function getTown(env: Env) {
     politics: await getPolitics(env, sim.stats),
     homes: await homeCounts(env),
     doomsday: await getDoomsday(env),
+    newYear: await getNewYear(env),
     cityCash: { ...(await getCashPublic(env)), today: await getMeta<unknown>(env, 'cash_day') },
     ...builds,
   };

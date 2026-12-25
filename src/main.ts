@@ -5,7 +5,8 @@ import { skyAt, COLORS, type SkyState } from './theme';
 import { createCityView } from './city';
 import { createUI } from './ui';
 import { loadCity } from './data/load';
-import { loadTown, type TownDoomsday } from './data/town';
+import { loadTown, type TownDoomsday, type TownNewYear } from './data/town';
+import { cityNow, newYearAt, nyePreview } from './season';
 import { SECRETS } from './city/sites';
 
 const canvas = document.getElementById('city') as HTMLCanvasElement;
@@ -17,7 +18,7 @@ const params = new URLSearchParams(location.search);
 const hourOverride = params.get('hour');
 
 function now(): Date {
-  const d = new Date();
+  const d = new Date(cityNow());
   if (hourOverride !== null && !Number.isNaN(Number(hourOverride))) {
     const h = Number(hourOverride);
     d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0);
@@ -69,6 +70,13 @@ function previewDoomsday(data: CityData): TownDoomsday {
   };
 }
 
+/** Made-up resolutions from the first residents (local dev only). */
+function previewResolutions(data: CityData): TownNewYear {
+  const said = ['Read 12 books', 'Run a marathon', 'Call mum every Sunday', 'Learn to cook something that is not noodles', 'Save for a trip to Japan', 'Sleep before midnight', 'Finish school', 'Be on time for once'];
+  const people = data.residents.filter((r) => !r.handle.startsWith('vacant.lot.') && r.handle !== data.account);
+  return { year: newYearAt(cityNow())?.year ?? 2027, resolutions: said.map((text, i) => ({ handle: people[i * 3]?.handle.toLowerCase() ?? '', text })).filter((x) => x.handle) };
+}
+
 /** Live city from the Worker API (falls back to the static demo city; ?demo=1 forces it). */
 const load = (): Promise<CityData> => loadCity({ onProgress: (p) => ui.setLoading(p) });
 
@@ -97,6 +105,7 @@ async function start() {
       city.setBesties(town.besties ?? []);
       city.setPolitics(town.politics ?? null);
       city.setDoomsday(town.doomsday ?? null);
+      city.setNewYear(town.newYear ?? null);
     }
     return void import('./reel').then((m) => m.startReel(city, data, params, town));
   }
@@ -139,12 +148,15 @@ async function start() {
   const applyTown = (town: Awaited<ReturnType<typeof loadTown>>) => {
     // ?doomsday=1 on a local dev server: a made-up round, to see the event without starting one
     if (location.hostname === 'localhost' && params.has('doomsday')) town.doomsday = previewDoomsday(data);
+    // and ?nye= fills the wish wall
+    if (location.hostname === 'localhost' && nyePreview && !town.newYear?.resolutions.length) town.newYear = previewResolutions(data);
     city.setBillboards(town.sponsors.map((s) => ({ name: s.name, message: s.message })));
     city.setIncidents(town.sim?.open ?? []);
     city.setExtras(town.builds ?? [], town.holds ?? []);
     city.setBesties(town.besties ?? []);
     city.setPolitics(town.politics ?? null);
     city.setDoomsday(town.doomsday ?? null);
+    city.setNewYear(town.newYear ?? null);
     ui.setTown(town, data);
   };
   loadTown(data.demo).then((town) => {
@@ -199,6 +211,19 @@ async function start() {
   }
 
   setInterval(tick, 60_000);
+  // the New Year countdown, on the viewer's own clock: just after each second turns over
+  let minute = -1;
+  const count = () => {
+    const ms = cityNow();
+    // the header clock turns over with the countdown, not up to a minute later
+    if (newYearAt(ms) && Math.floor(ms / 60_000) !== minute) {
+      minute = Math.floor(ms / 60_000);
+      tick();
+    }
+    ui.setNewYear(newYearAt(ms));
+    setTimeout(count, 1010 - (ms % 1000));
+  };
+  count();
 }
 
 start();
