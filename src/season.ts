@@ -31,7 +31,7 @@ export function christmasOn(): boolean {
 // ── New Year ────────────────────────────────────────────────────────────────────────────────────
 // Everything runs on the viewer's own clock, so everybody gets their own midnight.
 //
-//   26 Dec – 6 Jan   the clock tower, the stage and the wish wall stand on the town square
+//   25 Dec – 6 Jan   the clock tower, the stage and the wish wall stand on the town square
 //   31 Dec, 1 Jan    fireworks, lanterns, the drone show and the full street party
 //
 //   ?nye=60                     preview: the page opens 60 seconds before midnight (-60: a minute after)
@@ -92,7 +92,7 @@ export interface NewYear {
 export function newYearAt(ms: number): NewYear | null {
   if (seasonOff) return null;
   const d = new Date(ms), m = d.getMonth(), day = d.getDate();
-  if (!((m === 11 && day >= 26) || (m === 0 && day <= 6))) return null;
+  if (!((m === 11 && day >= 25) || (m === 0 && day <= 6))) return null;
   const year = m === 11 ? d.getFullYear() + 1 : d.getFullYear();
   const left = new Date(year, 0, 1).getTime() - ms;
   const hour = d.getHours() + d.getMinutes() / 60;
